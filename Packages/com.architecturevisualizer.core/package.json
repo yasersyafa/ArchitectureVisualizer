@@ -1,0 +1,7 @@
+{
+  "name": "com.architecturevisualizer.core",
+  "version": "0.1.0",
+  "displayName": "Architecture Visualizer",
+  "description": "A Unity Editor tool for dependency visualization and software architecture analysis.",
+  "unity": "6000.3"
+}
