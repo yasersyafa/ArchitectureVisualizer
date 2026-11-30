@@ -1,0 +1,19 @@
+{
+    "name": "ArchitectureVisualizer.Diagnostics",
+    "rootNamespace": "ArchitectureVisualizer.Diagnostics",
+    "references": [
+        "GUID:76b813aba74b50246baf4c1b5242712d",
+        "GUID:f3023e041e18ede4e83eb4100455d382"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

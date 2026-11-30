@@ -1,0 +1,21 @@
+{
+  "name": "com.architecturevisualizer.core",
+  "version": "0.1.0",
+  "displayName": "Architecture Visualizer",
+  "description": "A Unity Editor tool for visualizing script, assembly, and folder dependencies, analyzing software architecture metrics, and detecting architectural violations.",
+  "unity": "6000.3",
+  "keywords": [
+    "architecture",
+    "dependency",
+    "visualization",
+    "static-analysis",
+    "code-analysis",
+    "editor",
+    "graph",
+    "metrics"
+  ],
+  "author": {
+    "name": "Yaser Syafa"
+  },
+  "dependencies": {}
+}
