@@ -15,6 +15,14 @@ project follows Semantic Versioning.
 - Package README documentation.
 - Package changelog documentation.
 
+- Explicit Editor-only assembly boundaries.
+- Modular package folder structure.
+- Initial domain type classification.
+- UI Toolkit Editor Window.
+- Unity Editor menu integration.
+- Initial USS stylesheet.
+- Manual Core assembly integration smoke test.
+
 ## [0.1.0] - Unreleased
 
 Initial development version.
