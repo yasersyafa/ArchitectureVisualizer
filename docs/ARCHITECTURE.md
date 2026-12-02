@@ -40,10 +40,19 @@ CompilationPipeline APIs.
 The standalone foundation probe under `Tools~/RoslynProbe` in the package
 uses public Microsoft.CodeAnalysis.CSharp 4.3.1 APIs. The fixture exercises
 named field types, cross-assembly aliases, conditional defines, unresolved
-types, and source locations. Unity ignores the probe directory during import.
-This establishes a candidate for an out-of-process analyzer. Unity-hosted
-Roslyn and the project scan integration still require validation. The package
-does not reference or load the compiler DLLs shipped inside the Editor.
+types, and source locations.
+
+The Editor captures the current build target's Editor compilation context on
+the main thread. A local .NET 8 worker under `Tools~/Analyzer` receives that
+context over stdin and returns an immutable snapshot over stdout. The worker
+compiles the selected assemblies in dependency order. It uses compiled
+metadata to bind references outside the selected source assemblies. The
+default graph scope is `Assets/`. The worker analyzes source using the
+captured defines and compiler options and flags missing inputs and possible
+source-generator output as partial coverage.
+
+Unity ignores `Tools~` during package import. The worker uses its own public
+Roslyn dependencies and is published into the project's `Library/` directory.
 
 ## Presentation
 
