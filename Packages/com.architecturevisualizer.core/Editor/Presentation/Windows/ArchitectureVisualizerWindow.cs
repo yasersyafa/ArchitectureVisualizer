@@ -33,7 +33,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             IReadOnlyCollection<string> Files, IReadOnlyCollection<string> Types, string Focus)> _navigation = new();
         private bool _topToBottom;
         private string _scanError;
-        private CancellationTokenSource _scanCancellation;
+        private readonly ScanGeneration _scans = new();
         private DependencyCanvas _canvas;
         private DependencyInspector _inspector;
         private DiagnosticsPanel _diagnostics;
@@ -43,6 +43,7 @@ namespace ArchitectureVisualizer.Editor.Windows
         private GraphQueryPanel _queryPanel;
         private EnumField _viewMenu;
         private Button _scanButton;
+        private Button _cancelScanButton;
         private Button _layoutButton;
         private Button _fitButton;
         private Label _hintLabel;
@@ -120,8 +121,10 @@ namespace ArchitectureVisualizer.Editor.Windows
             var toolbar = new VisualElement();
             toolbar.AddToClassList("av-toolbar");
             _scanButton = new Button(Scan) { name = "av-scan", text = "Scan Assets" };
-            _scanButton.SetEnabled(_scanCancellation == null);
             toolbar.Add(_scanButton);
+            _cancelScanButton = new Button(CancelScan) { name = "av-cancel-scan", text = "Cancel" };
+            toolbar.Add(_cancelScanButton);
+            UpdateScanButtons();
             _viewMenu = new EnumField(_query.View) { name = "av-view", tooltip = "Graph view" };
             _viewMenu.RegisterValueChangedCallback(evt =>
             {
@@ -168,12 +171,11 @@ namespace ArchitectureVisualizer.Editor.Windows
 
         private async void Scan()
         {
-            if (_scanCancellation != null)
+            if (_scans.IsRunning)
                 return;
 
-            var cancellation = new CancellationTokenSource();
-            _scanCancellation = cancellation;
-            _scanButton.SetEnabled(false);
+            using var cancellation = _scans.Begin();
+            UpdateScanButtons();
             try
             {
                 _statusLabel.text = "Capturing Editor compilation context…";
@@ -182,7 +184,7 @@ namespace ArchitectureVisualizer.Editor.Windows
                 _statusLabel.text = "Analyzing Assets…";
                 var snapshot = await Task.Run(() => RoslynWorker.Analyze(request, executable, cancellation.Token),
                     cancellation.Token);
-                if (_scanCancellation == cancellation)
+                if (_scans.IsCurrent(cancellation))
                 {
                     _scanError = null;
                     DisplaySnapshot(snapshot);
@@ -190,7 +192,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             }
             catch (Exception exception)
             {
-                if (_scanCancellation == cancellation && !cancellation.IsCancellationRequested)
+                if (_scans.IsCurrent(cancellation))
                 {
                     _scanError = exception.Message;
                     _statusLabel.text = _snapshot == null ? $"Scan failed. {_scanError}" : $"Stale scan. {_scanError}";
@@ -198,24 +200,34 @@ namespace ArchitectureVisualizer.Editor.Windows
             }
             finally
             {
-                if (_scanCancellation == cancellation)
-                {
-                    _scanCancellation = null;
-                    _scanButton.SetEnabled(true);
-                }
-                cancellation.Dispose();
+                if (_scans.Finish(cancellation))
+                    UpdateScanButtons();
             }
+        }
+
+        private void CancelScan()
+        {
+            if (!_scans.Cancel())
+                return;
+            _scanError = "Scan canceled.";
+            _statusLabel.text = _snapshot == null ? _scanError : $"Stale scan. {_scanError}";
+            UpdateScanButtons();
+        }
+
+        private void UpdateScanButtons()
+        {
+            _scanButton.SetEnabled(!_scans.IsRunning);
+            _cancelScanButton.SetEnabled(_scans.IsRunning);
         }
 
         private void OnDisable()
         {
-            _scanCancellation?.Cancel();
-            _scanCancellation = null;
+            _scans.Cancel();
         }
 
         private void DisplaySnapshot(AnalysisSnapshot snapshot)
         {
-            var showResultStatus = _scanCancellation == null || !ReferenceEquals(snapshot, _snapshot);
+            var showResultStatus = !_scans.IsRunning || !ReferenceEquals(snapshot, _snapshot);
             var projection = GraphProjection.Create(snapshot, _query);
             if (!ReferenceEquals(snapshot, _snapshot))
                 _ruleSettings = null;

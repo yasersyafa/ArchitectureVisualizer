@@ -51,6 +51,23 @@ ArchitectureChecks.Run();
 DiagnosticsChecks.Run();
 RuleChecks.Run();
 
+var scans = new ScanGeneration();
+using var firstScan = scans.Begin();
+Require(scans.IsCurrent(firstScan), "The initial scan must own publication.");
+var lastPublished = snapshot;
+Require(scans.Finish(firstScan), "A completed scan must relinquish ownership.");
+using var canceled = scans.Begin();
+Require(scans.Cancel() && canceled.IsCancellationRequested, "Cancel must signal the worker.");
+if (scans.IsCurrent(canceled))
+    lastPublished = null;
+Require(ReferenceEquals(lastPublished, snapshot), "A canceled scan must preserve the last snapshot.");
+using var stale = scans.Begin();
+using var replacement = scans.Begin();
+Require(stale.IsCancellationRequested && !scans.Finish(stale) && scans.IsCurrent(replacement),
+    "Superseded work cannot publish or finish a newer scan.");
+Require(scans.Finish(replacement) && !scans.IsRunning, "The replacement scan must complete normally.");
+Console.WriteLine("PASS: cancellation and superseded scan generations preserve publication ownership");
+
 static void Require(bool condition, string message)
 {
     if (!condition)
