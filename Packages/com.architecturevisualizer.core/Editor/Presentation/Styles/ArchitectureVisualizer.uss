@@ -50,6 +50,21 @@
     background-color: rgba(88, 156, 232, 0.18);
 }
 
+.av-position-controls {
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    flex-direction: row;
+    padding: 2px;
+    align-items: center;
+    border-radius: 3px;
+    background-color: rgba(128, 128, 128, 0.2);
+}
+
+.av-position-controls > Toggle > .unity-base-field__label {
+    min-width: 0;
+}
+
 .av-legend {
     position: absolute;
     left: 8px;

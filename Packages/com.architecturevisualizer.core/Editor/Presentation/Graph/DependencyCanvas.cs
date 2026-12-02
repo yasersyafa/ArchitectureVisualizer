@@ -29,6 +29,7 @@ namespace ArchitectureVisualizer.Editor.Graph
         private bool _pendingFit;
         private int _pointerId = -1;
         private bool _dragSelection;
+        private bool _movedSelection;
         private bool _boxSelecting;
         private bool _addToSelection;
         private Vector2 _boxStart;
@@ -36,6 +37,7 @@ namespace ArchitectureVisualizer.Editor.Graph
 
         public event Action<GraphNode, GraphEdge> SelectionChanged;
         public event Action<GraphNode> NodeActivated;
+        public event Action<IReadOnlyDictionary<string, Vector2>> PositionsChanged;
         public double LastEdgePaintMilliseconds { get; private set; } = -1;
         public int SelectedNodeCount => _selectedIds.Count;
 
@@ -65,7 +67,7 @@ namespace ArchitectureVisualizer.Editor.Graph
             RegisterCallback<PointerCaptureOutEvent>(_ => ClearDrag());
         }
 
-        public void SetGraph(GraphProjection graph, bool topToBottom)
+        public void SetGraph(GraphProjection graph, GraphLayoutPreset preset, IReadOnlyDictionary<string, Vector2> saved = null)
         {
             if (_pointerId != -1)
                 this.ReleasePointer(_pointerId);
@@ -78,7 +80,7 @@ namespace ArchitectureVisualizer.Editor.Graph
             _nodeLayer.Clear();
             foreach (var edge in graph.Edges)
                 _edges.Add((edge.SourceId, edge.TargetId));
-            var layout = GraphLayout.Compute(graph, topToBottom);
+            var layout = GraphLayout.Compute(graph, preset);
             foreach (var node in graph.Nodes)
             {
                 var label = new Label(node.Label) { tooltip = node.Detail, pickingMode = PickingMode.Ignore };
@@ -88,7 +90,8 @@ namespace ArchitectureVisualizer.Editor.Graph
                 label.style.height = NodeHeight;
                 _nodeLayer.Add(label);
                 _labels.Add(node.Id, label);
-                MoveNode(node.Id, new Vector2(layout[node.Id].X, layout[node.Id].Y));
+                MoveNode(node.Id, saved != null && saved.TryGetValue(node.Id, out var position)
+                    ? position : new Vector2(layout[node.Id].X, layout[node.Id].Y));
             }
 
             var nextEdge = previousEdge == null ? null : graph.Edges.FirstOrDefault(edge =>
@@ -235,6 +238,7 @@ namespace ArchitectureVisualizer.Editor.Graph
             {
                 foreach (var id in _selectedIds)
                     MoveNode(id, _positions[id] + delta / _zoom);
+                _movedSelection |= delta != Vector2.zero;
                 MarkDirtyRepaint();
             }
             evt.StopPropagation();
@@ -246,6 +250,8 @@ namespace ArchitectureVisualizer.Editor.Graph
                 return;
             if (_boxSelecting)
                 CompleteMarquee(this.WorldToLocal((Vector2)evt.position));
+            if (_movedSelection)
+                PositionsChanged?.Invoke(_selectedIds.ToDictionary(id => id, id => _positions[id], StringComparer.Ordinal));
             this.ReleasePointer(_pointerId);
             ClearDrag();
             evt.StopPropagation();
@@ -255,6 +261,7 @@ namespace ArchitectureVisualizer.Editor.Graph
         {
             _pointerId = -1;
             _dragSelection = false;
+            _movedSelection = false;
             _boxSelecting = false;
             _marquee.style.display = DisplayStyle.None;
         }

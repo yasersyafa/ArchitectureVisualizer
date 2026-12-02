@@ -45,8 +45,9 @@ Open **Tools > Architecture Visualizer > Open Window** and choose **Scan Assets*
 
 - Click a node to inspect incoming and outgoing dependencies. The highlighted arrows are blue for incoming and amber for outgoing.
 - Click an edge or a dependency in the inspector to see its relationship count, occurrence count, and source evidence. Click a source location to open it.
-- Drag a node to move it. Drag the background or middle-drag to pan. Scroll to zoom and use **Fit** to see the full graph. The layout button changes the direction of the hierarchy.
+- Drag a node to move it. Drag the background or middle-drag to pan. Scroll to zoom and use **Fit** to see the full graph. Cycle the layout button for left-to-right, top-to-bottom, and an alphabetical grid.
 - Shift-drag to select nodes in a box. Control-click or Command-click to add or remove a node. Hold the same modifier while box selecting to add to the current selection. Drag a selected node to move the selection together.
+- Turn on **Remember positions** to keep nodes you move by view and layout. **Reset positions** clears the saved positions for the current view and layout.
 - In **Folder**, enter a folder root and group depth. In **Namespace**, set a namespace root or select the global namespace from the hierarchy. Select a group to drill into it or view its scripts and classes. **Back** restores the previous drill-down scope.
 - Select **Internal dependencies** on a group to inspect the evidence within it. **Show internal arrows** draws that relationship on the canvas.
 - In **Assembly**, solid arrows show observed use and dashed arrows show declared references with no visible use. Select an edge to see each channel. Select an assembly to inspect its asmdef and any asmref assets that contribute scripts.

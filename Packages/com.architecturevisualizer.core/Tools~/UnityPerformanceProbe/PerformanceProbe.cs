@@ -33,11 +33,11 @@ internal static class PerformanceProbe
         var canvas = new DependencyCanvas();
         clock.Restart();
         var graph = GraphProjection.Create(cold, GraphViewKind.Script);
-        canvas.SetGraph(graph, false);
+        canvas.SetGraph(graph, GraphLayoutPreset.LeftToRight);
         var firstGraphMs = clock.Elapsed.TotalMilliseconds;
         clock.Restart();
         for (var index = 0; index < 10; index++)
-            canvas.SetGraph(GraphProjection.Create(warm, GraphViewKind.Script), false);
+            canvas.SetGraph(GraphProjection.Create(warm, GraphViewKind.Script), GraphLayoutPreset.LeftToRight);
         var meanGraphMs = clock.Elapsed.TotalMilliseconds / 10;
         Debug.Log(string.Format(CultureInfo.InvariantCulture,
             "AV PERF: {0} scripts, {1} assemblies, {2} nodes, {3} edges; " +

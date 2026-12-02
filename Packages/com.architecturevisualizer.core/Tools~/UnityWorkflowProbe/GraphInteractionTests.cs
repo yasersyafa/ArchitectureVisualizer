@@ -13,6 +13,83 @@ using UnityEngine.UIElements;
 public sealed partial class GraphWorkflowTests
 {
     [UnityTest]
+    public IEnumerator GraphRemembersPositionsByViewAndLayout()
+    {
+        ArchitectureVisualizerWindow.OpenWindow();
+        var window = EditorWindow.GetWindow<ArchitectureVisualizerWindow>();
+        try
+        {
+            yield return ScanWindow();
+            var root = window.rootVisualElement;
+            var layout = root.Q<Button>("av-layout");
+            Choose("Grid");
+            root.Q<Toggle>("av-remember-positions").value = true;
+            var reset = root.Q<Button>("av-reset-positions");
+            if (reset.enabledSelf)
+                Submit(reset);
+            var canvas = root.Q("av-graph");
+            var id = Field<GraphProjection>(window, "_projection").Nodes.Single(node => node.Label == "ReadmeEditor.cs").Id;
+            var positions = Field<Dictionary<string, Vector2>>(canvas, "_positions");
+            var original = positions[id];
+            var start = Screen(canvas, original + new Vector2(94, 22));
+            var end = start + new Vector2(25, 19);
+            SendPointer<PointerDownEvent>(canvas, EventType.MouseDown, start, 0);
+            SendPointer<PointerMoveEvent>(canvas, EventType.MouseDrag, end, 0);
+            SendPointer<PointerUpEvent>(canvas, EventType.MouseUp, end, 0);
+            var saved = positions[id];
+            Assert.That(saved, Is.Not.EqualTo(original));
+            Assert.That(reset.enabledSelf, Is.True);
+            root.Q<TextField>("av-search").value = "Readme";
+            Assert.That(positions[id], Is.EqualTo(saved));
+
+            Choose("Left to right");
+            Assert.That(positions[id], Is.Not.EqualTo(saved));
+            Choose("Grid");
+            Assert.That(positions[id], Is.EqualTo(saved));
+            var view = root.Q<EnumField>("av-view");
+            view.value = GraphViewKind.Class;
+            Assert.That(positions.ContainsKey(id), Is.False);
+            view.value = GraphViewKind.Script;
+            Assert.That(positions[id], Is.EqualTo(saved));
+
+            window.Close();
+            ArchitectureVisualizerWindow.OpenWindow();
+            window = EditorWindow.GetWindow<ArchitectureVisualizerWindow>();
+            yield return ScanWindow();
+            root = window.rootVisualElement;
+            Assert.That(root.Q<Button>("av-layout").text, Is.EqualTo("Grid"));
+            Assert.That(root.Q<Toggle>("av-remember-positions").value, Is.True);
+            positions = Field<Dictionary<string, Vector2>>(root.Q("av-graph"), "_positions");
+            Assert.That(positions[id], Is.EqualTo(saved));
+            Submit(root.Q<Button>("av-reset-positions"));
+            Assert.That(positions[id], Is.EqualTo(original));
+            Assert.That(root.Q<Button>("av-reset-positions").enabledSelf, Is.False);
+            root.Q<Toggle>("av-remember-positions").value = false;
+
+            void Choose(string expected)
+            {
+                for (var attempt = 0; attempt < 3 && layout.text != expected; attempt++)
+                    Submit(layout);
+                Assert.That(layout.text, Is.EqualTo(expected));
+            }
+
+            IEnumerator ScanWindow()
+            {
+                if (window.rootVisualElement.Q<Button>("av-scan") == null)
+                    window.CreateGUI();
+                var scan = window.rootVisualElement.Q<Button>("av-scan");
+                Submit(scan);
+                yield return Until(() => Field<AnalysisSnapshot>(window, "_snapshot") != null && scan.enabledSelf);
+            }
+        }
+        finally
+        {
+            if (window != null)
+                window.Close();
+        }
+    }
+
+    [UnityTest]
     public IEnumerator GraphSupportsBoxSelectionAndGroupDragging()
     {
         ArchitectureVisualizerWindow.OpenWindow();

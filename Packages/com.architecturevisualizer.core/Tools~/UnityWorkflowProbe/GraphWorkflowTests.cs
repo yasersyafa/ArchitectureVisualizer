@@ -86,7 +86,7 @@ public sealed partial class GraphWorkflowTests
             Submit(root.Q<Button>("av-fit"));
             Assert.That(Field<float>(canvas, "_zoom"), Is.LessThanOrEqualTo(1));
             var layout = root.Q<Button>("av-layout");
-            if (layout.text == "Top to bottom")
+            while (layout.text != "Left to right")
                 Submit(layout);
             Submit(layout);
             Assert.That(layout.text, Is.EqualTo("Top to bottom"));

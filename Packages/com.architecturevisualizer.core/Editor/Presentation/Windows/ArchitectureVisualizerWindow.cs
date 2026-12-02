@@ -35,7 +35,8 @@ namespace ArchitectureVisualizer.Editor.Windows
         private readonly GraphQuery _query = new();
         private readonly Stack<(GraphViewKind View, string Folder, string Namespace, int Depth,
             IReadOnlyCollection<string> Files, IReadOnlyCollection<string> Types, string Focus)> _navigation = new();
-        private bool _topToBottom;
+        private GraphLayoutPreset _layout;
+        private bool _rememberPositions;
         private string _scanError;
         private readonly ScanGeneration _scans = new();
         private readonly ScanRefreshSchedule _refresh = new();
@@ -54,6 +55,8 @@ namespace ArchitectureVisualizer.Editor.Windows
         private Button _exportButton;
         private Label _hintLabel;
         private Label _legend;
+        private VisualElement _positionControls;
+        private Button _resetPositions;
         private Label _resultLabel;
         private Label _statusLabel;
         private double _lastScanMilliseconds;
@@ -98,12 +101,20 @@ namespace ArchitectureVisualizer.Editor.Windows
                 else if (node.Locations.Count > 0)
                     OpenSource(node.Locations[0]);
             };
+            _canvas.PositionsChanged += positions =>
+            {
+                if (!_rememberPositions)
+                    return;
+                GraphWindowPreferences.instance.SavePositions(_query.View, _layout, positions);
+                _resetPositions.SetEnabled(true);
+            };
             var content = new VisualElement();
             content.AddToClassList("av-content");
             content.Add(_queryPanel);
             var graphPanel = new VisualElement();
             graphPanel.AddToClassList("av-graph-panel");
             graphPanel.Add(_canvas);
+            graphPanel.Add(BuildPositionControls());
             content.Add(graphPanel);
             content.Add(_inspector);
             content.Add(_diagnostics);
@@ -242,7 +253,8 @@ namespace ArchitectureVisualizer.Editor.Windows
 
         private void OnEnable()
         {
-            _topToBottom = GraphWindowPreferences.instance.TopToBottom;
+            _layout = GraphWindowPreferences.instance.Layout;
+            _rememberPositions = GraphWindowPreferences.instance.RememberPositions;
             _query.GroupDepth = GraphWindowPreferences.instance.GroupDepth;
             EditorApplication.projectChanged += QueueRefresh;
             CompilationPipeline.compilationFinished += CompilationFinished;
@@ -278,7 +290,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             EditorApplication.update -= RefreshWhenReady;
             _refresh.Clear();
             _scans.Cancel();
-            GraphWindowPreferences.instance.Keep(_topToBottom, _query.GroupDepth);
+            SavePreferences();
         }
 
         private void DisplaySnapshot(AnalysisSnapshot snapshot)
@@ -291,13 +303,14 @@ namespace ArchitectureVisualizer.Editor.Windows
             _snapshot = snapshot;
             _projection = projection;
             _queryPanel.Show(projection, _navigation.Count > 0);
-            _canvas.SetGraph(projection, _topToBottom);
+            RenderLayout();
             _lastGraphMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
             var hasNodes = projection.Nodes.Count > 0;
             _fitButton.SetEnabled(hasNodes);
             _layoutButton.SetEnabled(hasNodes);
             _exportButton.SetEnabled(true);
             _hintLabel.style.display = hasNodes ? DisplayStyle.None : DisplayStyle.Flex;
+            _positionControls.style.display = hasNodes ? DisplayStyle.Flex : DisplayStyle.None;
             _legend.style.display = hasNodes && (_query.View == GraphViewKind.Assembly ||
                 projection.Edges.Any(edge => edge.InferredOccurrenceCount > 0)) ? DisplayStyle.Flex : DisplayStyle.None;
             _hintLabel.text = "No nodes match this scope and filters.";
@@ -456,12 +469,56 @@ namespace ArchitectureVisualizer.Editor.Windows
 
         private void ChangeLayout()
         {
-            _topToBottom = !_topToBottom;
+            _layout = _layout switch
+            {
+                GraphLayoutPreset.LeftToRight => GraphLayoutPreset.TopToBottom,
+                GraphLayoutPreset.TopToBottom => GraphLayoutPreset.Grid,
+                _ => GraphLayoutPreset.LeftToRight
+            };
             _layoutButton.text = LayoutLabel();
-            _canvas.SetGraph(_projection, _topToBottom);
+            SavePreferences();
+            RenderLayout();
         }
 
-        private string LayoutLabel() => _topToBottom ? "Top to bottom" : "Left to right";
+        private string LayoutLabel() => _layout switch
+        {
+            GraphLayoutPreset.TopToBottom => "Top to bottom",
+            GraphLayoutPreset.Grid => "Grid",
+            _ => "Left to right"
+        };
+
+        private VisualElement BuildPositionControls()
+        {
+            _positionControls = new VisualElement();
+            _positionControls.AddToClassList("av-position-controls");
+            _positionControls.style.display = DisplayStyle.None;
+            var remember = new Toggle("Remember positions") { name = "av-remember-positions", value = _rememberPositions };
+            remember.RegisterValueChangedCallback(evt =>
+            {
+                _rememberPositions = evt.newValue;
+                SavePreferences();
+                RenderLayout();
+            });
+            _positionControls.Add(remember);
+            _resetPositions = new Button(() =>
+            {
+                GraphWindowPreferences.instance.ResetPositions(_query.View, _layout);
+                RenderLayout();
+            }) { name = "av-reset-positions", text = "Reset positions" };
+            _positionControls.Add(_resetPositions);
+            return _positionControls;
+        }
+
+        private void SavePreferences() => GraphWindowPreferences.instance.Keep(_layout, _query.GroupDepth, _rememberPositions);
+
+        private void RenderLayout()
+        {
+            if (_projection == null)
+                return;
+            var saved = _rememberPositions ? GraphWindowPreferences.instance.ReadPositions(_query.View, _layout) : null;
+            _canvas.SetGraph(_projection, _layout, saved);
+            _resetPositions.SetEnabled(saved?.Count > 0);
+        }
 
         private void OpenSource(SourceLocation location)
         {

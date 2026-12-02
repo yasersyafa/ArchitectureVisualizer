@@ -52,6 +52,13 @@ Require(layout.Values.Select(value => (value.X, value.Y)).Distinct().Count() == 
 var vertical = GraphLayout.Compute(classes, topToBottom: true);
 Require(vertical[a.Id].Y < vertical[b.Id].Y, "Expected the same hierarchy in top-to-bottom orientation.");
 Console.WriteLine("PASS: deterministic, non-overlapping layout for cycles and disconnected nodes in both orientations");
+var grid = GraphLayout.Compute(classes, GraphLayoutPreset.Grid);
+var gridRepeat = GraphLayout.Compute(classes, GraphLayoutPreset.Grid);
+Require(grid.Count == classes.Nodes.Count && grid.Values.Select(point => (point.X, point.Y)).Distinct().Count() == grid.Count &&
+        grid.All(item => item.Value.X == gridRepeat[item.Key].X && item.Value.Y == gridRepeat[item.Key].Y) &&
+        grid.Any(item => item.Value.X != layout[item.Key].X || item.Value.Y != layout[item.Key].Y),
+    "The alternate grid must place every node deterministically on a distinct cell and differ from the hierarchy.");
+Console.WriteLine("PASS: alternate grid places all nodes in separate deterministic cells");
 ArchitectureChecks.Run();
 DiagnosticsChecks.Run();
 RuleChecks.Run();

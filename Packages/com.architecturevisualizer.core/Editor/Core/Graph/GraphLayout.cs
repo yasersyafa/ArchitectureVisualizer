@@ -5,6 +5,8 @@ using System.Linq;
 
 namespace ArchitectureVisualizer.Core.Graph
 {
+    public enum GraphLayoutPreset { LeftToRight, TopToBottom, Grid }
+
     public readonly struct GraphPoint
     {
         public int X { get; }
@@ -19,6 +21,19 @@ namespace ArchitectureVisualizer.Core.Graph
 
     public static class GraphLayout
     {
+        public static IReadOnlyDictionary<string, GraphPoint> Compute(GraphProjection graph, GraphLayoutPreset preset)
+        {
+            if (preset != GraphLayoutPreset.Grid)
+                return Compute(graph, preset == GraphLayoutPreset.TopToBottom);
+
+            var columns = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(graph.Nodes.Count * 96.0 / 254)));
+            var positions = graph.Nodes.OrderBy(node => node.Label, StringComparer.Ordinal)
+                .ThenBy(node => node.Id, StringComparer.Ordinal)
+                .Select((node, index) => (node.Id, Position: new GraphPoint(index % columns * 254, index / columns * 96)))
+                .ToDictionary(node => node.Id, node => node.Position, StringComparer.Ordinal);
+            return new ReadOnlyDictionary<string, GraphPoint>(positions);
+        }
+
         public static IReadOnlyDictionary<string, GraphPoint> Compute(GraphProjection graph, bool topToBottom = false)
         {
             var directed = new DirectedGraph(graph.Nodes.Select(node => node.Id),
