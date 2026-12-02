@@ -13,6 +13,7 @@ using ArchitectureVisualizer.Diagnostics.Rules;
 using ArchitectureVisualizer.Diagnostics.Services;
 using ArchitectureVisualizer.Editor.Graph;
 using ArchitectureVisualizer.Editor.Views;
+using ArchitectureVisualizer.Infrastructure.Export;
 using ArchitectureVisualizer.Infrastructure.Settings;
 using UnityEditor;
 using UnityEditor.Compilation;
@@ -48,6 +49,7 @@ namespace ArchitectureVisualizer.Editor.Windows
         private Button _cancelScanButton;
         private Button _layoutButton;
         private Button _fitButton;
+        private Button _exportButton;
         private Label _hintLabel;
         private Label _legend;
         private Label _resultLabel;
@@ -155,6 +157,9 @@ namespace ArchitectureVisualizer.Editor.Windows
             _layoutButton = new Button(ChangeLayout) { name = "av-layout", text = LayoutLabel() };
             _layoutButton.SetEnabled(false);
             toolbar.Add(_layoutButton);
+            _exportButton = new Button(ShowExportMenu) { name = "av-export", text = "Export" };
+            _exportButton.SetEnabled(false);
+            toolbar.Add(_exportButton);
             _diagnosticsButton = new Button(() =>
             {
                 _showDiagnostics = !_showDiagnostics;
@@ -274,6 +279,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             var hasNodes = projection.Nodes.Count > 0;
             _fitButton.SetEnabled(hasNodes);
             _layoutButton.SetEnabled(hasNodes);
+            _exportButton.SetEnabled(true);
             _hintLabel.style.display = hasNodes ? DisplayStyle.None : DisplayStyle.Flex;
             _legend.style.display = hasNodes && _query.View == GraphViewKind.Assembly ? DisplayStyle.Flex : DisplayStyle.None;
             _hintLabel.text = "No nodes match this scope and filters.";
@@ -297,6 +303,48 @@ namespace ArchitectureVisualizer.Editor.Windows
             _diagnosticsButton.text = _showDiagnostics ? "Inspector" : "Diagnostics";
             _inspector.style.display = _showDiagnostics ? DisplayStyle.None : DisplayStyle.Flex;
             _diagnostics.style.display = _showDiagnostics ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        private void ShowExportMenu()
+        {
+            var menu = new GenericMenu();
+            AddFormats("Visible graph", ExportScope.VisibleGraph);
+            AddFormats("Whole snapshot", ExportScope.WholeSnapshot);
+            menu.ShowAsContext();
+
+            void AddFormats(string heading, ExportScope scope)
+            {
+                foreach (ExportFormat format in Enum.GetValues(typeof(ExportFormat)))
+                {
+                    var selection = format;
+                    menu.AddItem(new GUIContent($"{heading}/{format}"), false, () => SaveExport(scope, selection));
+                }
+            }
+        }
+
+        private async void SaveExport(ExportScope scope, ExportFormat format)
+        {
+            if (_snapshot == null)
+                return;
+            var path = EditorUtility.SaveFilePanel("Export Architecture Visualizer", Application.dataPath,
+                "architecture", GraphExporter.Extension(format));
+            if (string.IsNullOrEmpty(path))
+                return;
+
+            var snapshot = _snapshot;
+            var projection = _projection;
+            var view = _query.View;
+            try
+            {
+                await Task.Run(() => GraphExporter.Save(path, snapshot, projection, view, scope, format));
+                if (this != null)
+                    _statusLabel.text = $"Exported {Path.GetFileName(path)}";
+            }
+            catch (Exception exception)
+            {
+                if (this != null)
+                    _statusLabel.text = $"Export failed. {exception.Message}";
+            }
         }
 
         private void ReloadRules()

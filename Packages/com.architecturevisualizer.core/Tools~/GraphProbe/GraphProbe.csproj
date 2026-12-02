@@ -8,5 +8,6 @@
     <Compile Include="../../Editor/Core/**/*.cs" LinkBase="Core" />
     <Compile Include="../../Editor/Metrics/**/*.cs" LinkBase="Metrics" />
     <Compile Include="../../Editor/Diagnostics/**/*.cs" LinkBase="Diagnostics" />
+    <Compile Include="../../Editor/Infrastructure/Export/*.cs" LinkBase="Export" />
   </ItemGroup>
 </Project>

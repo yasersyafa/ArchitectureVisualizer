@@ -78,6 +78,7 @@ refresh.Queue(4);
 refresh.Clear();
 Require(!refresh.TryTake(9, false), "Clearing a pending refresh must suppress it.");
 Console.WriteLine("PASS: debounced project refresh coalesces events and defers while blocked");
+ExportChecks.Run(args.FirstOrDefault());
 
 static void Require(bool condition, string message)
 {
