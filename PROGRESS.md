@@ -7,7 +7,7 @@
 - The embedded UPM package `Packages/com.architecturevisualizer.core` already supplies six Editor-only assemblies, an engine-independent Core boundary, and a UI Toolkit window with a Core smoke button. Keep that package layout and the existing menu at **Tools > Architecture Visualizer > Open Window**. The specs propose an Assets layout and an Architecture Explorer menu. The existing name and layout govern this implementation.
 - Core holds `NodeKind`. Its unused `UnityEngine` import conflicts with the declared no-engine boundary and warrants a compile check. The remaining Analysis, Metrics, Diagnostics, and Infrastructure folders are scaffolding. There is no semantic analyzer, graph implementation, asmref, custom compiler response file, or committed test assembly.
 - The project pins Unity `6000.3.19f1`, uses URP 17.3.0 and Input System 1.19.0, and declares the Unity Test Framework 1.6.0 and Pipeline 1.0.1. `SampleScene` is the configured scene. The only installed Editor found so far is `6000.6.8f1`. Use a scratch copy for checks to avoid project upgrades or generated files in the worktree. Target-version checks remain pending if the pinned Editor is unavailable.
-- Follow PRD §11 and TDD §13 in order. The current scope is Milestone 2, approved by the operator under decision `d1`, option 2.
+- Follow PRD §11 and TDD §13 in order. The current scope is Milestone 3, approved by the operator after the Milestone 2 checkpoints.
 
 ## Ordered roadmap
 
@@ -64,7 +64,7 @@ The operator approved proceeding with Milestone 2 while **1c remains pending, pe
 2. **2b. Canonical snapshot and projection.** Publish an immutable snapshot and derive Script then Class graphs from it. Verify partial type declarations and target ambiguity, directed edges, distinct relationships and occurrences, and deterministic layout on disconnected and cyclic fixtures.
 3. **2c. Editor vertical slice.** Wire Scan into the existing window and render the snapshot with a selectable Script and Class canvas. Verify pan, zoom, drag, fit, incoming/outgoing inspection, and source navigation. Keep pinned Editor verification pending where required.
 
-Resume from the first incomplete Milestone 2 slice.
+The Milestone 2 checkpoints are recorded below.
 
 ## Milestone 2 evidence
 
@@ -96,3 +96,11 @@ For the fallback workflow check, the published worker was placed in the scratch 
 ### Next unfinished criterion
 
 Verify **2a and 2c on 6000.3.19f1, perlu cek di Unity**. Run `ScanProbe.Run` and the Edit Mode `GraphWorkflowTests` with the pinned Editor, then open the product window to confirm the actual panel rendering, dock and source editor launch. Also close the deferred **1c** gate with `WindowProbe.Run` on that version. The next implementation milestone is 3.
+
+## Milestone 3 execution order
+
+**1c, 2a, and 2c target Editor checks carry forward as perlu cek di Unity.** Unity `6000.3.19f1` remains unavailable. The operator approved proceeding with Milestone 3. The worktree was clean at `33e667bcb9b904076aaecc7566c05c449b1478a8` before this plan.
+
+1. **3a. Assembly capture.** Preserve actual assembly membership, asmdef GUIDs and declarations, asmref ownership, predefined assemblies, and relevant metadata-only boundary assemblies in the shared snapshot. Verify Unity capture with disposable fixtures and inspect published worker output.
+2. **3b. Projection and queries.** Add segment-aware Folder and Namespace grouping, Assembly declared and observed channels, drill-down membership, internal evidence, search, filters and bounded directional traversal. Exercise all five views, aggregation, ambiguous targets, evidence counts and boundary cases using the same snapshot in standalone fixtures.
+3. **3c. Editor workflow and P0 checks.** Expose the hierarchy, grouping, search, filters, group drill-down and neighborhood controls in the window. Verify AC-03 through AC-06 on the fallback Editor, including navigation to evidence. Verify Editor/player assembly and build isolation for AC-10. Record target-version and manual checks separately.
