@@ -7,7 +7,7 @@
 - The embedded UPM package `Packages/com.architecturevisualizer.core` already supplies six Editor-only assemblies, an engine-independent Core boundary, and a UI Toolkit window with a Core smoke button. Keep that package layout and the existing menu at **Tools > Architecture Visualizer > Open Window**. The specs propose an Assets layout and an Architecture Explorer menu. The existing name and layout govern this implementation.
 - Core holds `NodeKind`. Its unused `UnityEngine` import conflicts with the declared no-engine boundary and warrants a compile check. The remaining Analysis, Metrics, Diagnostics, and Infrastructure folders are scaffolding. There is no semantic analyzer, graph implementation, asmref, custom compiler response file, or committed test assembly.
 - The project pins Unity `6000.3.19f1`, uses URP 17.3.0 and Input System 1.19.0, and declares the Unity Test Framework 1.6.0 and Pipeline 1.0.1. `SampleScene` is the configured scene. The only installed Editor found so far is `6000.6.8f1`. Use a scratch copy for checks to avoid project upgrades or generated files in the worktree. Target-version checks remain pending if the pinned Editor is unavailable.
-- Follow PRD §11 and TDD §13 in order. The current scope is Milestone 3, approved by the operator after the Milestone 2 checkpoints.
+- Follow PRD §11 and TDD §13 in order. The current scope is Milestone 4 and AC-07.
 
 ## Ordered roadmap
 
@@ -142,3 +142,12 @@ The macOS player is in scratch. Its executable is `$TMPDIR/av-m3-player/Mileston
 ### Next unfinished criteria
 
 **Perlu cek di Unity on 6000.3.19f1:** carry forward **1c, 2a and 2c**, then repeat the Milestone 3 capture, workflow and player-isolation probes. Visual docking and light/dark review, actual external editor launch and the pinned-version build remain unverified. The graph scan can still report partial coverage for missing source-generator output. The next implementation milestone is 4.
+
+## Milestone 4 execution order
+
+The worktree was clean at `01d97238b1e8419fcce7c3d56098ea321583a446`. Checks **1c, 2a, 2c and the Milestone 3 target Editor gates** carry forward as **perlu cek di Unity** on `6000.3.19f1`.
+
+1. **4a. Graph diagnostics and metrics.** Reuse strongly connected component detection across layout and diagnostics. Verify source cycles, aggregate-only cycles, explicit self-coupling, disconnected nodes, and a separate assembly declaration channel. Verify distinct incoming/outgoing neighbors (Ca/Ce), undefined instability and configurable high-coupling thresholds.
+2. **4b. Directed rules.** Evaluate explicitly enabled source-to-target deny rules and allow exceptions with path, namespace and assembly selectors. Keep project rule configuration separate from window preferences. Verify rule direction, evidence locations, empty defaults and partial-file ambiguity.
+3. **4c. Unity classifications.** Bind component and object lookups, serialized fields, required components, MonoBehaviour and ScriptableObject, and statically resolvable UnityEvent references to trusted Unity API symbols. Exercise positive fixtures and same-name lookalikes.
+4. **4d. Editor diagnostics and AC-07.** Verify whole-snapshot and visible-graph scope, cycle levels, coupling and isolation advisories, rule findings and source evidence, and Unity classification filters on the available Editor. Preserve the runtime boundary and record pinned verification separately.
