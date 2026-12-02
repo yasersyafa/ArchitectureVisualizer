@@ -26,4 +26,32 @@
 2. Prove a minimal semantic relationship with a repeatable C# fixture outside the Unity import pipeline. Evaluate the public Microsoft Roslyn NuGet distribution independently of Unity's bundled compiler. Keep Unity package and project configuration out of dependency experiments. Checkpoint the fixture and compatibility evidence after the checks.
 3. Smoke the existing window and public UI Toolkit drawing path on an isolated project copy. Record exact commands, exit codes, and unmet target-version criteria here. Locally commit this record.
 
-No implementation checkpoints yet. First action after committing the plan is the baseline compile check.
+## Milestone 1 evidence
+
+- Plan committed first in `43f74a9fbb0379342bea00b302cb2ba89f81db1d`.
+- **1a passed.** The six package asmdefs are Editor-only, their GUID references resolve, the graph is acyclic, and Core, Diagnostics, and Metrics declare no engine references. A standalone compile reproduced the unused `UnityEngine` import error in Core. Removing that import in `e55c8ba07f6e1ab66c4199ec5f625301cb6f9e42` let the same source compile without Unity references.
+- **1b passed for the standalone compatibility probe.** `438bebb404d6fe632780f0d8dedc0f6d42aeb2e0` adds a .NET 8 probe using Microsoft's `Microsoft.CodeAnalysis.CSharp` NuGet package at 4.3.1. The fixture uses C# 9 source, a separate referenced compilation, and a preprocessor symbol. It covers named field types and reports unresolved named types with evidence. Unity ignores `Tools~` during package import. The probe is a candidate for an out-of-process analyzer. Roslyn hosting and Unity compilation context integration are still unverified and must precede the real project scan in Milestone 2. A managed plugin or Unity package dependency requires approval before installation if that integration route is chosen. [Microsoft Roslyn package](https://www.nuget.org/packages/Microsoft.CodeAnalysis.CSharp/4.3.1)
+- **1c passed on Unity 6000.6.8f1.** `c6b7796f12e02be00fefa315f25b123b77b90b2e` adds the repeatable Editor smoke probe under `Tools~/UnityProbe`. On the scratch copy, the package and probe compiled, the existing menu opened the window, the USS loaded, the smoke button reported Core success, and `Painter2D` saved an arrow as a vector image. Unity's compilation API also showed no package assemblies in the player context. The headless check compiled the canvas callback and exercised the same drawing code using a standalone painter. [Unity UI Toolkit drawing API](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/UIElements.VisualElement-generateVisualContent.html)
+- **1c pending on the pinned Editor, perlu cek di Unity.** Unity CLI 1.0.0 listed `6000.6.8f1` as the only installed Editor. Launching `6000.3.19f1` returned exit 6 with `Editor 6000.3.19f1 (x86_64) is not installed`. Compile, menu, USS, Core action, and drawing verification remain open on that version. Visible docking and panel repaint are also unverified because the newer Editor ran with `-nographics`.
+
+### Actual checks
+
+| Command | Outcome |
+| --- | --- |
+| `python3 "$TMPDIR/av-check-boundaries.py"` | Exit 0 on the baseline. All six asmdefs pass the boundary and reference checks. |
+| `python3 "$TMPDIR/av-check-boundaries.py" --check-core-source` | Baseline exit 1 at `NodeKind.cs`. After the fix, exit 0 for the asmdefs and for Core source. |
+| `dotnet build AvCoreCheck.csproj -p:NuGetAudit=false` in `$TMPDIR/av-core-check`, SDK 8.0.100, with only the package's `NodeKind.cs` linked | Baseline exit 1 on `CS0246` for `UnityEngine`. |
+| `dotnet build AvCoreCheck.csproj -p:NuGetAudit=false --no-restore` in the same scratch project | Exit 0 after the import removal. 0 warnings, 0 errors. |
+| `dotnet run --project RoslynProbe.csproj --configuration Release` in `$TMPDIR/av-roslyn-probe` and again in `$TMPDIR/av-roslyn-committed`, SDK 8.0.100 | Both exit 0, including the archive of checkpoint `438bebb`. A binds to `Api.B` through the alias at `Assets/A.cs:6:12`. The unresolved `Unknown` is reported at `Assets/A.cs:8:12` with `CS0246`. Disabling `FEATURE` removes the conditional edge and retains the unresolved field. |
+| `unity run "$TMPDIR/av-unity-target" --editor-version 6000.3.19f1 --timeout 120 -- -nographics -logFile "$TMPDIR/av-unity-target.log"` | Exit 6. The pinned Editor is missing. |
+| `unity run "$TMPDIR/av-unity" --editor-version 6000.6.8f1 --timeout 200 -- -nographics -logFile "$TMPDIR/av-unity-baseline.log"` | Exit 14. Baseline scratch import hit the 200-second timeout during script compilation. The newer Editor updated several dependencies in the scratch copy. |
+| `unity run "$TMPDIR/av-unity" --editor-version 6000.6.8f1 --timeout 420 -- -nographics -executeMethod WindowProbe.Run -logFile "$TMPDIR/av-unity-window.log"` | Exit 0. The same scratch project used the fixed Core source and a copy of `Tools~/UnityProbe` in `Assets/ArchitectureVisualizerCompatibility`. All three `AV PROBE PASS` markers appeared and no C# compilation errors were reported. Unity logged empty-asmdef and headless graphics warnings. |
+| `git diff --quiet 175b8b4 -- Assets ProjectSettings Packages/manifest.json Packages/packages-lock.json` | Exit 0. |
+
+The .NET checks set `DOTNET_CLI_HOME="$TMPDIR/av-dotnet"`, `NUGET_PACKAGES="$TMPDIR/av-nuget"`, `DOTNET_NOLOGO=1`, and `DOTNET_CLI_TELEMETRY_OPTOUT=1`.
+
+## Resume
+
+The next unfinished criterion is **1c, perlu cek di Unity**. Archive the branch's `Assets`, `Packages`, and `ProjectSettings` to a fresh scratch project. Copy `Tools~/UnityProbe` from the embedded package into `Assets/ArchitectureVisualizerCompatibility` in the scratch project. When the pinned Editor is available, run the same `WindowProbe.Run` command with `--editor-version 6000.3.19f1`, then confirm visible docking and repaint in the Editor. Open the product shell from **Tools > Architecture Visualizer > Open Window**.
+
+Read this file, run `git status --short --branch` and `git log --format='%H %s'`, and compare the diff and local commits with the criteria above. Continue at the first unmet criterion. If Milestone 1 is verified, Milestone 2 starts with the Unity compilation context and semantic backend integration.
