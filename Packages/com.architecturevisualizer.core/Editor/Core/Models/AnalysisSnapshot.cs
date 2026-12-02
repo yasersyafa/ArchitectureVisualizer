@@ -152,7 +152,7 @@ namespace ArchitectureVisualizer.Core.Models
         Attribute, Delegate, EventSubscribe, EventUnsubscribe, EventInvoke, ExtensionInvocation,
         Cast, TypeCheck, TypeOf, UnityComponentLookup, UnityObjectLookup, SerializedType,
         RequireComponent, UnityMonoBehaviour, UnityScriptableObject, UnityEventReference,
-        ServiceLookup, ServiceRegistration, InferredServiceBinding
+        ServiceLookup, ServiceRegistration, InferredServiceBinding, EventBusPublish, EventBusSubscribe
     }
 
     [DataContract]

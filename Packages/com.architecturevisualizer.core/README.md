@@ -69,6 +69,8 @@ Pattern analysis starts disabled. To enable Service Locator analysis, create `Pr
 
 The lookup type argument identifies the service contract. Registration uses the contract and implementation type arguments in that order. A resolved registration can imply a binding from the contract to the implementation. It does not establish which implementation a runtime lookup receives. **Confidence** filters confirmed, inferred and unresolved evidence. Inferred-only arrows are dashed, and inferred evidence is excluded from confirmed coupling, cycles and rule violations.
 
+Add `EventPublishers` and `EventSubscribers` arrays to opt in to Event Bus roles. Example method IDs are `M:MyGame.Bus.Publish``1(``0)` and `M:MyGame.Bus.Subscribe``1(System.Action{``0})`. A role uses the resolved generic event argument or a `typeof(Event)` passed as the first parameter. The publisher and subscriber each point to the event type. Delivery and dispatch order remain runtime behavior.
+
 ### Diagnostics
 
 Choose **Diagnostics** in the toolbar. **Visible graph** uses current scope and filters, including retained internal evidence. **Whole snapshot** measures project-owned types and also reports assembly declaration cycles in their own channel. Choose a cycle or rule finding to open its evidence.

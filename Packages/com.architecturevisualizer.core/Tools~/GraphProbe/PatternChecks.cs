@@ -42,6 +42,22 @@ internal static class PatternChecks
         }
         Console.WriteLine("PASS: pattern confidence filtering, confirmed diagnostics and rules, and export labels");
 
+        var eventRoles = full.Edges.SelectMany(edge => edge.Evidence).Where(item =>
+            item.Relationship.Kind is DependencyKind.EventBusPublish or DependencyKind.EventBusSubscribe).ToArray();
+        var eventId = full.Nodes.Single(node => node.Label == "Updated").Id;
+        Require(eventRoles.Length == 3 && eventRoles.All(item => item.Relationship.TargetTypeId == eventId) &&
+            eventRoles.Select(item => item.Relationship.Kind).Distinct().Count() == 2,
+            "The graph must retain distinct event roles pointing only to the event type.");
+        foreach (var format in new[] { ExportFormat.Json, ExportFormat.Csv })
+        {
+            using var output = new MemoryStream();
+            GraphExporter.Write(output, snapshot, full, GraphViewKind.Class, ExportScope.VisibleGraph, format);
+            var contents = Encoding.UTF8.GetString(output.ToArray());
+            Require(contents.Contains("EventBusPublish", StringComparison.Ordinal) &&
+                contents.Contains("EventBusSubscribe", StringComparison.Ordinal), $"{format} must preserve both event roles.");
+        }
+        Console.WriteLine("PASS: event role projection and JSON/CSV metadata without delivery edges");
+
         GraphProjection Project(DependencyConfidence confidence) => GraphProjection.Create(snapshot,
             new GraphQuery { View = GraphViewKind.Class, Confidence = confidence });
     }

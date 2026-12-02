@@ -43,6 +43,8 @@ def verify(executable, core_library, snapshot_path):
         settings.write_text(json.dumps({
             "ServiceLookups": ["M:AvPatterns.Locator.Get``1"],
             "ServiceRegistrations": ["M:AvPatterns.Locator.Register``2"],
+            "EventPublishers": ["M:AvPatterns.Bus.Publish``1(``0)", "M:AvPatterns.Bus.Publish(System.Type)"],
+            "EventSubscribers": ["M:AvPatterns.Bus.Subscribe``1(System.Action{``0})"],
         }), encoding="utf-8")
         enabled = run()
         assert enabled["ReusedAssemblyCount"] == 0 and enabled["InputFingerprint"] != disabled["InputFingerprint"]
@@ -53,6 +55,15 @@ def verify(executable, core_library, snapshot_path):
         assert lookup == {("AvPatterns.Consumer", "AvPatterns.IService", 1), ("AvPatterns.Consumer", None, 1)}, lookup
         assert registration == {("AvPatterns.Composition", "AvPatterns.Service", 1), ("AvPatterns.Composition", None, 1)}, registration
         assert binding == {("AvPatterns.IService", "AvPatterns.Service", 1)}, binding
+        publish = relations(enabled, 30)
+        subscribe = relations(enabled, 31)
+        assert {(owner, target) for owner, target, _ in publish | subscribe} == {
+            ("AvPatterns.Publisher", "AvPatterns.Updated"), ("AvPatterns.Publisher", None),
+            ("AvPatterns.Subscriber", "AvPatterns.Updated"), ("AvPatterns.Subscriber", None),
+        }, (publish, subscribe)
+        assert publish == {("AvPatterns.Publisher", "AvPatterns.Updated", 2), ("AvPatterns.Publisher", None, 1)}, publish
+        assert subscribe == {("AvPatterns.Subscriber", "AvPatterns.Updated", 1), ("AvPatterns.Subscriber", None, 1)}, subscribe
+        assert sum(len(edge["_evidence"]) for edge in enabled["_relationships"] if edge["Kind"] == 30) == 4
         warm = run()
         assert warm["ReusedAssemblyCount"] == 1 and warm["_relationships"] == enabled["_relationships"]
         Path(snapshot_path).write_text(json.dumps(enabled), encoding="utf-8")
@@ -61,6 +72,7 @@ def verify(executable, core_library, snapshot_path):
         assert invalid["ReusedAssemblyCount"] == 0 and any(d["Code"] == "AVPATTERN" for d in invalid["_diagnostics"])
         assert not any(edge["Kind"] >= 27 for edge in invalid["_relationships"])
         print("PASS: opt-in locator roles, inferred binding, unresolved generics, lookalikes, cache and invalid configuration")
+        print("PASS: event publishers and subscribers point to the event type, with generic and runtime targets unresolved")
 
 
 if __name__ == "__main__":

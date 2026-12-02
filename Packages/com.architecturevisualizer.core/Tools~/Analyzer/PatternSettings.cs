@@ -14,6 +14,8 @@ namespace ArchitectureVisualizer.Analyzer
 
         public string[] ServiceLookups { get; set; } = Array.Empty<string>();
         public string[] ServiceRegistrations { get; set; } = Array.Empty<string>();
+        public string[] EventPublishers { get; set; } = Array.Empty<string>();
+        public string[] EventSubscribers { get; set; } = Array.Empty<string>();
         public byte[] Fingerprint { get; private set; } = Array.Empty<byte>();
 
         public static PatternSettings Load(string root, List<AnalysisDiagnostic> diagnostics)
@@ -28,6 +30,8 @@ namespace ArchitectureVisualizer.Analyzer
                 settings.Fingerprint = fingerprint;
                 settings.ServiceLookups = ReadMethods(settings.ServiceLookups, nameof(ServiceLookups), diagnostics);
                 settings.ServiceRegistrations = ReadMethods(settings.ServiceRegistrations, nameof(ServiceRegistrations), diagnostics);
+                settings.EventPublishers = ReadMethods(settings.EventPublishers, nameof(EventPublishers), diagnostics);
+                settings.EventSubscribers = ReadMethods(settings.EventSubscribers, nameof(EventSubscribers), diagnostics);
                 return settings;
             }
             catch (FileNotFoundException) { }

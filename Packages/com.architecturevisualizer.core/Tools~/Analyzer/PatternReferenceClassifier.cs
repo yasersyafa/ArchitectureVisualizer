@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ArchitectureVisualizer.Core.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace ArchitectureVisualizer.Analyzer
 {
@@ -10,16 +12,21 @@ namespace ArchitectureVisualizer.Analyzer
     {
         private readonly HashSet<string> _lookups;
         private readonly HashSet<string> _registrations;
+        private readonly HashSet<string> _publishers;
+        private readonly HashSet<string> _subscribers;
 
         public PatternReferenceClassifier(PatternSettings settings)
         {
             _lookups = new HashSet<string>(settings.ServiceLookups, StringComparer.Ordinal);
             _registrations = new HashSet<string>(settings.ServiceRegistrations, StringComparer.Ordinal);
+            _publishers = new HashSet<string>(settings.EventPublishers, StringComparer.Ordinal);
+            _subscribers = new HashSet<string>(settings.EventSubscribers, StringComparer.Ordinal);
         }
 
         public IEnumerable<ReferenceUse> Classify(SemanticModel model, SyntaxNode node)
         {
-            if ((_lookups.Count == 0 && _registrations.Count == 0) || node is not InvocationExpressionSyntax invocation ||
+            if ((_lookups.Count == 0 && _registrations.Count == 0 && _publishers.Count == 0 && _subscribers.Count == 0) ||
+                node is not InvocationExpressionSyntax invocation ||
                 model.GetSymbolInfo(invocation).Symbol is not IMethodSymbol method)
                 yield break;
 
@@ -40,6 +47,21 @@ namespace ArchitectureVisualizer.Analyzer
                     model.Compilation.ClassifyCommonConversion(implementation, contract).IsImplicit)
                     yield return new ReferenceUse(invocation, implementation, DependencyKind.InferredServiceBinding, contract);
             }
+            if (_publishers.Contains(id))
+                yield return new ReferenceUse(invocation, SelectedType(model, invocation, method), DependencyKind.EventBusPublish);
+            if (_subscribers.Contains(id))
+                yield return new ReferenceUse(invocation, SelectedType(model, invocation, method), DependencyKind.EventBusSubscribe);
+        }
+
+        private static INamedTypeSymbol SelectedType(SemanticModel model, InvocationExpressionSyntax invocation,
+            IMethodSymbol method)
+        {
+            if (method.TypeArguments.Length == 1)
+                return NamedTarget(method.TypeArguments[0]);
+            if (method.TypeArguments.Length == 0 && model.GetOperation(invocation) is IInvocationOperation operation &&
+                operation.Arguments.FirstOrDefault(argument => argument.Parameter?.Ordinal == 0)?.Value is ITypeOfOperation typeOf)
+                return NamedTarget(typeOf.TypeOperand);
+            return null;
         }
 
         private static INamedTypeSymbol NamedTarget(ITypeSymbol type) =>
