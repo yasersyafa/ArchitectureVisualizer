@@ -275,3 +275,13 @@ The following commands exited 0. `$p` is `Packages/com.architecturevisualizer.co
 - `python3 "$p/Tools~/AnalyzerTests/verify.py" "$worker" "$framework" "$TMPDIR/av-m6-regression.json"` and `dotnet "$TMPDIR/av-m6-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" "$TMPDIR/av-m6-regression-exports" < "$TMPDIR/av-m6-regression.json"`. Passed five worker and eleven graph regression groups.
 
 Live pattern verification stays in 6f. The next implementation criterion is **6b, Event Bus**.
+
+### 6b Event Bus checkpoint
+
+`3986fdbfef395abe33eb346c8292eacad53cc229` classifies configured publish and subscribe calls separately. Both roles point to the event type. Resolved APIs with runtime or generic-unbound event targets retain unresolved evidence. Lookalikes receive only ordinary C# evidence.
+
+- Repeated the 6a worker publish and GraphProbe build commands. Both exited 0. GraphProbe reported zero warnings and errors.
+- `python3 "$p/Tools~/AnalyzerTests/verify_patterns.py" "$worker" "$framework" "$TMPDIR/av-m6-event-fixture.json"` exited 0. Both pattern groups passed, covering inferred generic publish calls, explicit type arguments, `typeof`, generic/runtime ambiguity, and unrelated methods.
+- `dotnet "$TMPDIR/av-m6-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" --patterns < "$TMPDIR/av-m6-event-fixture.json"` exited 0. The graph and the JSON/CSV roles were verified without a publisher-to-subscriber edge.
+
+The next implementation criterion is **6c, Singleton and State Pattern**.
