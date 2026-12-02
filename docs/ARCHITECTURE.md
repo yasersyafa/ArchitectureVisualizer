@@ -82,6 +82,19 @@ Diagnostic scope and coupling threshold are window preferences. The worker
 adds Unity-specific relationship kinds after comparing resolved symbols with
 the referenced Unity Engine types.
 
+## Scan lifecycle and export
+
+The Editor window owns scan generations. The worker can return evidence
+only to the active generation. Project and compilation changes coalesce
+before context capture. A used window queues refresh after script reload.
+
+The worker keys immutable assembly evidence by captured context, content,
+compiler options and upstream fingerprints. It replaces checksummed files
+atomically in Library. Project-scoped layout preferences live in UserSettings.
+
+Export builds a portable representation of the snapshot or displayed
+projection, with stable IDs linking relationships and evidence.
+
 ## Coding Conventions
 
 - PascalCase for types, methods, and properties.

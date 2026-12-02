@@ -22,7 +22,7 @@ maintain scalable and loosely coupled codebases.
 
 ## Requirements
 
-- Unity 6000.3 or later (provisional)
+- Project target Unity 6000.3.19f1. Milestone 5 Editor verification used Unity 6000.6.8f1. The target still needs verification.
 - .NET 8 SDK and runtime for the local analyzer
 
 ## Installation
@@ -90,11 +90,31 @@ Project rules are opt-in. Add `ProjectSettings/ArchitectureVisualizerRules.json`
 
 Each selector can combine `path`, `namespacePrefix`, `assembly`, and `platform` (`editor` or `runtime`). Explicit allow exceptions take precedence. Where a target can belong to multiple source files, a violation must apply to every candidate. **Whole snapshot** rules evaluate confirmed captured evidence, including resolved metadata targets.
 
+### Refresh and cache
+
+Use **Cancel** during a scan or a queued refresh. The last published graph stays visible with a stale status. After the first scan, project and compilation changes queue a single refresh after a short delay. An open window that has scanned resumes after a script reload.
+
+The worker caches versioned assembly evidence under `Library/ArchitectureVisualizer/Cache`. Changes to source, defines, metadata or compiler options invalidate affected assemblies and their dependents. A changed compilation context rebuilds the evidence. The worker checks each stored record and rebuilds damaged entries.
+
+The status bar reports reused assemblies, elapsed scan time, and graph preparation time. Scan time includes Editor context capture and the worker round trip. Graph preparation covers projection, layout and node construction. Layout orientation and group depth are stored per project in `UserSettings/ArchitectureVisualizerWindow.asset`.
+
+### Export
+
+Choose **Export**, choose **Visible graph** or **Whole snapshot**, and select JSON, Mermaid, DOT or CSV. The file picker saves to a local destination.
+
+- **Visible graph** follows the displayed view, filters, and scope. **Whole snapshot** uses the Class graph and includes the captured types, files, assemblies and relationship evidence.
+- JSON carries graph counts, declarations, evidence IDs, and applicable scan diagnostics. Mermaid and DOT describe the directed graph with stable IDs and edge counts. CSV has a summary row followed by rows for evidence, declarations and applicable scope issues.
+- Source paths use project-relative form where available. Absolute paths are redacted. CSV formula-like cells are escaped for spreadsheet import.
+
+### Validation
+
+Publish the worker in a scratch copy of the project. Copy the contents of `Tools~/AssemblyFixtures` into `Assets/ArchitectureMilestoneFixture`, `Tools~/DiagnosticsFixtures` into `Assets/ArchitectureDiagnosticsFixture`, and `Tools~/UnityWorkflowProbe` into `Assets/ArchitectureVisualizerWorkflowTests`. Run `GraphWorkflowTests` in Edit Mode. `Tools~/AnalyzerTests` and `Tools~/GraphProbe` cover worker behavior, graph queries, and export serialization outside the Editor.
+
 ## Development Status
 
 - Version: 0.1.0
 - Status: Early Development
-- Current milestone: Diagnostics and Unity classifications
+- Current milestone: Lifecycle, cache and export
 
 ## Author
 

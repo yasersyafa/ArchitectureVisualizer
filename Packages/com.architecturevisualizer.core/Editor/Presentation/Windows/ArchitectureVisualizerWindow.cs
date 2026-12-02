@@ -19,6 +19,7 @@ using UnityEditor;
 using UnityEditor.Compilation;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace ArchitectureVisualizer.Editor.Windows
 {
@@ -29,6 +30,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             "Packages/com.architecturevisualizer.core/Editor/Presentation/Styles/ArchitectureVisualizer.uss";
 
         private AnalysisSnapshot _snapshot;
+        [SerializeField] private bool _refreshAfterReload;
         private GraphProjection _projection;
         private readonly GraphQuery _query = new();
         private readonly Stack<(GraphViewKind View, string Folder, string Namespace, int Depth,
@@ -54,6 +56,8 @@ namespace ArchitectureVisualizer.Editor.Windows
         private Label _legend;
         private Label _resultLabel;
         private Label _statusLabel;
+        private double _lastScanMilliseconds;
+        private double _lastGraphMilliseconds;
 
         [MenuItem("Tools/Architecture Visualizer/Open Window")]
         public static void OpenWindow()
@@ -183,6 +187,7 @@ namespace ArchitectureVisualizer.Editor.Windows
 
             _refresh.Clear();
             using var cancellation = _scans.Begin();
+            var stopwatch = Stopwatch.StartNew();
             UpdateScanButtons();
             try
             {
@@ -194,6 +199,8 @@ namespace ArchitectureVisualizer.Editor.Windows
                     cancellation.Token);
                 if (_scans.IsCurrent(cancellation))
                 {
+                    _lastScanMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
+                    _refreshAfterReload = true;
                     _scanError = null;
                     DisplaySnapshot(snapshot);
                 }
@@ -232,9 +239,13 @@ namespace ArchitectureVisualizer.Editor.Windows
 
         private void OnEnable()
         {
+            _topToBottom = GraphWindowPreferences.instance.TopToBottom;
+            _query.GroupDepth = GraphWindowPreferences.instance.GroupDepth;
             EditorApplication.projectChanged += QueueRefresh;
             CompilationPipeline.compilationFinished += CompilationFinished;
             EditorApplication.update += RefreshWhenReady;
+            if (_refreshAfterReload)
+                _refresh.Queue(EditorApplication.timeSinceStartup);
         }
 
         private void CompilationFinished(object context) => QueueRefresh();
@@ -264,10 +275,12 @@ namespace ArchitectureVisualizer.Editor.Windows
             EditorApplication.update -= RefreshWhenReady;
             _refresh.Clear();
             _scans.Cancel();
+            GraphWindowPreferences.instance.Keep(_topToBottom, _query.GroupDepth);
         }
 
         private void DisplaySnapshot(AnalysisSnapshot snapshot)
         {
+            var stopwatch = Stopwatch.StartNew();
             var showResultStatus = !_scans.IsRunning || !ReferenceEquals(snapshot, _snapshot);
             var projection = GraphProjection.Create(snapshot, _query);
             if (!ReferenceEquals(snapshot, _snapshot))
@@ -276,6 +289,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             _projection = projection;
             _queryPanel.Show(projection, _navigation.Count > 0);
             _canvas.SetGraph(projection, _topToBottom);
+            _lastGraphMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
             var hasNodes = projection.Nodes.Count > 0;
             _fitButton.SetEnabled(hasNodes);
             _layoutButton.SetEnabled(hasNodes);
@@ -295,7 +309,8 @@ namespace ArchitectureVisualizer.Editor.Windows
             if (snapshot.ReusedAssemblyCount > 0)
                 status += $" · {snapshot.ReusedAssemblyCount} assemblies reused";
             _statusLabel.text = $"{status} · {projection.Nodes.Count}/{projection.TotalNodeCount} nodes · " +
-                $"{projection.Edges.Count}/{projection.TotalEdgeCount} edges";
+                $"{projection.Edges.Count}/{projection.TotalEdgeCount} edges · " +
+                $"Scan {_lastScanMilliseconds:0} ms · Graph {_lastGraphMilliseconds:0.#} ms";
         }
 
         private void SetInspectorMode()

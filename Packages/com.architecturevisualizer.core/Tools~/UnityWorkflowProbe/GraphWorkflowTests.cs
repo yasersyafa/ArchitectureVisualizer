@@ -86,6 +86,8 @@ public sealed partial class GraphWorkflowTests
             Submit(root.Q<Button>("av-fit"));
             Assert.That(Field<float>(canvas, "_zoom"), Is.LessThanOrEqualTo(1));
             var layout = root.Q<Button>("av-layout");
+            if (layout.text == "Top to bottom")
+                Submit(layout);
             Submit(layout);
             Assert.That(layout.text, Is.EqualTo("Top to bottom"));
             Assert.That(positions[to.Id].y, Is.GreaterThan(positions[from.Id].y));

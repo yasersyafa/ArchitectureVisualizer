@@ -5,6 +5,7 @@ using ArchitectureVisualizer.Core.Graph;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace ArchitectureVisualizer.Editor.Graph
 {
@@ -31,6 +32,7 @@ namespace ArchitectureVisualizer.Editor.Graph
 
         public event Action<GraphNode, GraphEdge> SelectionChanged;
         public event Action<GraphNode> NodeActivated;
+        public double LastEdgePaintMilliseconds { get; private set; } = -1;
 
         public DependencyCanvas()
         {
@@ -273,6 +275,7 @@ namespace ArchitectureVisualizer.Editor.Graph
         {
             if (_graph == null)
                 return;
+            var started = Stopwatch.GetTimestamp();
             var painter = context.painter2D;
             foreach (var edge in _graph.Edges)
             {
@@ -300,6 +303,7 @@ namespace ArchitectureVisualizer.Editor.Graph
                 DrawArrow(painter, lastStart, route.End);
                 painter.Stroke();
             }
+            LastEdgePaintMilliseconds = (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency;
         }
 
         private static void DrawSegment(Painter2D painter, Vector2 start, Vector2 end, bool dashed)
