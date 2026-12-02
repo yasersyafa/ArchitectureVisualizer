@@ -1,0 +1,11 @@
+{
+  "name": "ArchitectureVisualizer.Compatibility",
+  "references": [
+    "ArchitectureVisualizer.Core",
+    "ArchitectureVisualizer.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false
+}
