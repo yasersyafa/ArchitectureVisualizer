@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -79,6 +80,7 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
             {
                 // The process exited before Kill.
             }
+            catch (Win32Exception) when (process.HasExited) { }
         }
     }
 }

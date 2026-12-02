@@ -15,7 +15,7 @@ internal static class UnityClassificationProbe
     {
         var request = UnityCompilationContext.Capture();
         var snapshot = RoslynWorker.Analyze(request, RoslynWorker.ExecutablePath(request.ProjectRoot), CancellationToken.None);
-        Require(snapshot.SchemaVersion == 3, "The fixture used an incompatible worker.");
+        Require(snapshot.SchemaVersion == ScanRequest.CurrentSchemaVersion, "The fixture used an incompatible worker.");
         var source = snapshot.Types.Single(type => type.MetadataName == "AvDiagnostics.Native.ClassifiedConsumer");
         var receiver = snapshot.Types.Single(type => type.MetadataName == "AvDiagnostics.Native.Receiver");
         var asset = snapshot.Types.Single(type => type.MetadataName == "AvDiagnostics.Native.SettingsAsset");

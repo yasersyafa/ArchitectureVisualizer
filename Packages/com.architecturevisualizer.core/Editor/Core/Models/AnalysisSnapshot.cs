@@ -15,6 +15,7 @@ namespace ArchitectureVisualizer.Core.Models
         [DataMember] public string ContextId { get; private set; }
         [DataMember] public DateTime Timestamp { get; private set; }
         [DataMember] public bool IsPartial { get; private set; }
+        [DataMember] public int ReusedAssemblyCount { get; private set; }
         [DataMember] private FileRecord[] _files;
         [DataMember] private TypeRecord[] _types;
         [DataMember] private AssemblyRecord[] _assemblies;
@@ -29,7 +30,8 @@ namespace ArchitectureVisualizer.Core.Models
 
         public AnalysisSnapshot(string analyzerVersion, string inputFingerprint, string contextId,
             IEnumerable<FileRecord> files, IEnumerable<TypeRecord> types, IEnumerable<AssemblyRecord> assemblies,
-            IEnumerable<DependencyRelationship> relationships, IEnumerable<AnalysisDiagnostic> diagnostics)
+            IEnumerable<DependencyRelationship> relationships, IEnumerable<AnalysisDiagnostic> diagnostics,
+            int reusedAssemblyCount = 0)
         {
             SchemaVersion = ScanRequest.CurrentSchemaVersion;
             AnalyzerVersion = analyzerVersion;
@@ -42,6 +44,7 @@ namespace ArchitectureVisualizer.Core.Models
             _relationships = relationships.ToArray();
             _diagnostics = diagnostics.ToArray();
             IsPartial = _diagnostics.Any(diagnostic => diagnostic.AffectsCompleteness);
+            ReusedAssemblyCount = reusedAssemblyCount;
         }
     }
 

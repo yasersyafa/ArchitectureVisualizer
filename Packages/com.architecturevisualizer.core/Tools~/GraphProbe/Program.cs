@@ -68,6 +68,17 @@ Require(stale.IsCancellationRequested && !scans.Finish(stale) && scans.IsCurrent
 Require(scans.Finish(replacement) && !scans.IsRunning, "The replacement scan must complete normally.");
 Console.WriteLine("PASS: cancellation and superseded scan generations preserve publication ownership");
 
+var refresh = new ScanRefreshSchedule();
+refresh.Queue(1);
+refresh.Queue(1.5);
+Require(!refresh.TryTake(2, false) && !refresh.TryTake(2.5, true),
+    "A newer change must debounce the previous event and compilation must block refresh.");
+Require(refresh.TryTake(2.5, false) && !refresh.TryTake(3, false), "A burst must trigger exactly one refresh.");
+refresh.Queue(4);
+refresh.Clear();
+Require(!refresh.TryTake(9, false), "Clearing a pending refresh must suppress it.");
+Console.WriteLine("PASS: debounced project refresh coalesces events and defers while blocked");
+
 static void Require(bool condition, string message)
 {
     if (!condition)

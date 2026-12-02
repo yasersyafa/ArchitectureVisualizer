@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using ArchitectureVisualizer.Core.Enums;
 using ArchitectureVisualizer.Core.Models;
 using Microsoft.CodeAnalysis;
@@ -12,7 +14,7 @@ namespace ArchitectureVisualizer.Analyzer
 {
     internal static class SemanticAnalyzer
     {
-        internal const string Version = "1.1.0";
+        internal const string Version = "1.2.0";
 
         public static AnalysisSnapshot Analyze(ScanRequest request)
         {
@@ -24,57 +26,33 @@ namespace ArchitectureVisualizer.Analyzer
             var boundaryIdentities = new Dictionary<string, string>(StringComparer.Ordinal);
             var boundaryCatalog = (request.BoundaryAssemblies ?? Array.Empty<AssemblyInput>())
                 .ToDictionary(assembly => assembly.Name, StringComparer.Ordinal);
-            var relationships = new Dictionary<RelationshipKey, Dictionary<(string, int, int), DependencyEvidence>>();
-            using var builder = new CompilationBuilder(request, diagnostics);
-            foreach (var item in builder.Build())
+            var relationships = new List<DependencyRelationship>();
+            var compiled = new CompilationBuilder(request, diagnostics).Build();
+            var cache = new AssemblyCache(request.ProjectRoot);
+            var reused = 0;
+            foreach (var item in compiled)
             {
-                var compilation = item.Compilation;
-                var unity = new UnityReferenceClassifier(compilation);
-                var assemblyId = compilation.Assembly.Identity.ToString();
-                assemblies.Add(new AssemblyRecord(assemblyId, item.Input));
-                var sources = item.Input.Sources.Where(source => IsAsset(source.AssetPath))
-                    .ToDictionary(source => source.AssetPath, StringComparer.Ordinal);
-                var fileTypes = sources.Keys.ToDictionary(path => path, _ => new List<string>(), StringComparer.Ordinal);
-                foreach (var tree in compilation.SyntaxTrees)
+                var evidence = cache.Read(item);
+                if (evidence == null)
                 {
-                    if (!sources.TryGetValue(tree.FilePath, out var source))
-                        continue;
-
-                    var model = compilation.GetSemanticModel(tree);
-                    foreach (var node in tree.GetRoot().DescendantNodes())
-                    {
-                        if (IsTypeDeclaration(node) && model.GetDeclaredSymbol(node) is INamedTypeSymbol type)
-                        {
-                            var id = TypeId(type);
-                            fileTypes[source.AssetPath].Add(id);
-                            if (!types.ContainsKey(id))
-                            {
-                                types.Add(id, new TypeRecord(id, assemblyId, MetadataName(type), NamespaceName(type),
-                                    ToNodeKind(type.TypeKind), Locations(type)));
-                            }
-                        }
-
-                        if (TryGetUse(model, node, out var use))
-                        {
-                            RecordRelationship(model, source, use, relationships, boundaryTypes, boundaryIdentities);
-                            foreach (var classified in unity.Classify(model, node, use))
-                                RecordRelationship(model, source, classified, relationships, boundaryTypes, boundaryIdentities);
-                        }
-                    }
+                    evidence = AnalyzeAssembly(item);
+                    cache.Write(item, evidence);
+                }
+                else
+                {
+                    reused++;
                 }
 
-                foreach (var source in sources.Values)
-                {
-                    files.Add(new FileRecord(source, assemblyId,
-                        fileTypes[source.AssetPath].Distinct(StringComparer.Ordinal)));
-                }
-
-                foreach (var diagnostic in compilation.GetDiagnostics()
-                             .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
-                {
-                    diagnostics.Add(new AnalysisDiagnostic(diagnostic.Id, diagnostic.GetMessage(),
-                        item.Input.Name, diagnostic.Location.IsInSource ? LocationOf(diagnostic.Location) : null));
-                }
+                assemblies.Add(evidence.Assembly);
+                files.AddRange(evidence.Files);
+                relationships.AddRange(evidence.Relationships);
+                diagnostics.AddRange(evidence.Diagnostics);
+                foreach (var type in evidence.Types)
+                    types.TryAdd(type.Id, type);
+                foreach (var type in evidence.BoundaryTypes)
+                    boundaryTypes.TryAdd(type.Id, type);
+                foreach (var pair in evidence.BoundaryIdentities)
+                    boundaryIdentities.TryAdd(pair.Key, pair.Value);
             }
 
             foreach (var pair in boundaryTypes)
@@ -101,11 +79,68 @@ namespace ArchitectureVisualizer.Analyzer
                          .OrderBy(info => info.Name, StringComparer.Ordinal))
                 assemblies.Add(new AssemblyRecord(info.Name, info));
 
-            return new AnalysisSnapshot(Version, builder.FinishFingerprint(), request.ContextId,
+            var aggregate = request.ContextId + "\n" + Version + "\n" + string.Join("\n", compiled.Select(item => item.Fingerprint));
+            var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(aggregate)));
+            return new AnalysisSnapshot(Version, fingerprint, request.ContextId,
                 files.OrderBy(file => file.Path, StringComparer.Ordinal),
-                types.Values.OrderBy(type => type.Id, StringComparer.Ordinal), assemblies,
-                relationships.Select(pair => new DependencyRelationship(pair.Key.Source, pair.Key.Target,
-                    pair.Key.Unresolved, pair.Key.Kind, pair.Value.Values)), diagnostics);
+                types.Values.OrderBy(type => type.Id, StringComparer.Ordinal), assemblies, relationships, diagnostics, reused);
+        }
+
+        private static AssemblyEvidence AnalyzeAssembly(AssemblyCompilation item)
+        {
+            var compilation = item.Compilation;
+            var unity = new UnityReferenceClassifier(compilation);
+            var assemblyId = compilation.Assembly.Identity.ToString();
+            var sources = item.Input.Sources.Where(source => IsAsset(source.AssetPath))
+                .ToDictionary(source => source.AssetPath, StringComparer.Ordinal);
+            var fileTypes = sources.Keys.ToDictionary(path => path, _ => new List<string>(), StringComparer.Ordinal);
+            var types = new Dictionary<string, TypeRecord>(StringComparer.Ordinal);
+            var boundaryTypes = new Dictionary<string, TypeRecord>(StringComparer.Ordinal);
+            var boundaryIdentities = new Dictionary<string, string>(StringComparer.Ordinal);
+            var relationships = new Dictionary<RelationshipKey, Dictionary<(string, int, int), DependencyEvidence>>();
+            foreach (var tree in compilation.SyntaxTrees)
+            {
+                if (!sources.TryGetValue(tree.FilePath, out var source))
+                    continue;
+
+                var model = compilation.GetSemanticModel(tree);
+                foreach (var node in tree.GetRoot().DescendantNodes())
+                {
+                    if (IsTypeDeclaration(node) && model.GetDeclaredSymbol(node) is INamedTypeSymbol type)
+                    {
+                        var id = TypeId(type);
+                        fileTypes[source.AssetPath].Add(id);
+                        if (!types.ContainsKey(id))
+                        {
+                            types.Add(id, new TypeRecord(id, assemblyId, MetadataName(type), NamespaceName(type),
+                                ToNodeKind(type.TypeKind), Locations(type)));
+                        }
+                    }
+
+                    if (TryGetUse(model, node, out var use))
+                    {
+                        RecordRelationship(model, source, use, relationships, boundaryTypes, boundaryIdentities);
+                        foreach (var classified in unity.Classify(model, node, use))
+                            RecordRelationship(model, source, classified, relationships, boundaryTypes, boundaryIdentities);
+                    }
+                }
+            }
+
+            return new AssemblyEvidence
+            {
+                Fingerprint = item.Fingerprint,
+                Assembly = new AssemblyRecord(assemblyId, item.Input),
+                Files = sources.Values.Select(source => new FileRecord(source, assemblyId,
+                    fileTypes[source.AssetPath].Distinct(StringComparer.Ordinal))).ToArray(),
+                Types = types.Values.ToArray(),
+                BoundaryTypes = boundaryTypes.Values.ToArray(),
+                BoundaryIdentities = boundaryIdentities,
+                Relationships = relationships.Select(pair => new DependencyRelationship(pair.Key.Source, pair.Key.Target,
+                    pair.Key.Unresolved, pair.Key.Kind, pair.Value.Values)).ToArray(),
+                Diagnostics = compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                    .Select(diagnostic => new AnalysisDiagnostic(diagnostic.Id, diagnostic.GetMessage(), item.Input.Name,
+                        diagnostic.Location.IsInSource ? LocationOf(diagnostic.Location) : null)).ToArray()
+            };
         }
 
         private static void RecordRelationship(SemanticModel model, SourceInput source, ReferenceUse use,

@@ -15,6 +15,7 @@ using ArchitectureVisualizer.Editor.Graph;
 using ArchitectureVisualizer.Editor.Views;
 using ArchitectureVisualizer.Infrastructure.Settings;
 using UnityEditor;
+using UnityEditor.Compilation;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -34,6 +35,7 @@ namespace ArchitectureVisualizer.Editor.Windows
         private bool _topToBottom;
         private string _scanError;
         private readonly ScanGeneration _scans = new();
+        private readonly ScanRefreshSchedule _refresh = new();
         private DependencyCanvas _canvas;
         private DependencyInspector _inspector;
         private DiagnosticsPanel _diagnostics;
@@ -174,6 +176,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             if (_scans.IsRunning)
                 return;
 
+            _refresh.Clear();
             using var cancellation = _scans.Begin();
             UpdateScanButtons();
             try
@@ -207,7 +210,9 @@ namespace ArchitectureVisualizer.Editor.Windows
 
         private void CancelScan()
         {
-            if (!_scans.Cancel())
+            var queued = _refresh.IsPending;
+            _refresh.Clear();
+            if (!_scans.Cancel() && !queued)
                 return;
             _scanError = "Scan canceled.";
             _statusLabel.text = _snapshot == null ? _scanError : $"Stale scan. {_scanError}";
@@ -217,11 +222,42 @@ namespace ArchitectureVisualizer.Editor.Windows
         private void UpdateScanButtons()
         {
             _scanButton.SetEnabled(!_scans.IsRunning);
-            _cancelScanButton.SetEnabled(_scans.IsRunning);
+            _cancelScanButton.SetEnabled(_scans.IsRunning || _refresh.IsPending);
+        }
+
+        private void OnEnable()
+        {
+            EditorApplication.projectChanged += QueueRefresh;
+            CompilationPipeline.compilationFinished += CompilationFinished;
+            EditorApplication.update += RefreshWhenReady;
+        }
+
+        private void CompilationFinished(object context) => QueueRefresh();
+
+        private void QueueRefresh()
+        {
+            if (_snapshot == null && !_scans.IsRunning)
+                return;
+            _refresh.Queue(EditorApplication.timeSinceStartup);
+            _scans.Cancel();
+            UpdateScanButtons();
+            _scanError = "Project inputs changed. Refresh queued.";
+            _statusLabel.text = _snapshot == null ? _scanError : $"Stale scan. {_scanError}";
+        }
+
+        private void RefreshWhenReady()
+        {
+            if (_refresh.TryTake(EditorApplication.timeSinceStartup,
+                    _scanButton == null || _scans.IsRunning || EditorApplication.isCompiling || EditorApplication.isUpdating))
+                Scan();
         }
 
         private void OnDisable()
         {
+            EditorApplication.projectChanged -= QueueRefresh;
+            CompilationPipeline.compilationFinished -= CompilationFinished;
+            EditorApplication.update -= RefreshWhenReady;
+            _refresh.Clear();
             _scans.Cancel();
         }
 
@@ -250,6 +286,8 @@ namespace ArchitectureVisualizer.Editor.Windows
                 return;
             }
             var status = snapshot.IsPartial ? $"Partial scan · {snapshot.Diagnostics.Count} diagnostics" : "Scan ready";
+            if (snapshot.ReusedAssemblyCount > 0)
+                status += $" · {snapshot.ReusedAssemblyCount} assemblies reused";
             _statusLabel.text = $"{status} · {projection.Nodes.Count}/{projection.TotalNodeCount} nodes · " +
                 $"{projection.Edges.Count}/{projection.TotalEdgeCount} edges";
         }

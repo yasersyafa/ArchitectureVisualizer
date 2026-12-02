@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -80,11 +81,15 @@ public class A : Parent, I
     static void OnChanged() { }
 }
 """)], references=["Library"], defines=["FEATURE"], response_files=[str(response)])
+        independent = assembly("Independent", [source("Spare", "namespace CacheFixture { public class Spare { } }")])
+        reference_copy = root / "Framework.dll"
+        reference_copy.write_bytes(Path(core_library).read_bytes() + b"\0")
+        independent["MetadataReferences"] = [str(reference_copy)]
         request = {
-            "SchemaVersion": 3,
+            "SchemaVersion": 4,
             "ProjectRoot": str(root),
             "ContextId": "Fixture | Editor",
-            "Assemblies": [consumer, library],
+            "Assemblies": [consumer, library, independent],
         }
 
         def run():
@@ -94,9 +99,10 @@ public class A : Parent, I
             return json.loads(result.stdout)
 
         snapshot = run()
+        assert snapshot["ReusedAssemblyCount"] == 0
         if snapshot_path is not None:
             Path(snapshot_path).write_text(json.dumps(snapshot), encoding="utf-8")
-        assert snapshot["SchemaVersion"] == 3 and snapshot["ContextId"] == request["ContextId"]
+        assert snapshot["SchemaVersion"] == 4 and snapshot["ContextId"] == request["ContextId"]
         assert len(snapshot["InputFingerprint"]) == 64
         identities = {record["MetadataName"]: record["Id"] for record in snapshot["_types"]}
         assert {"A", "Api.B", "Other.B", "Api.Parent+Inner`1"} <= identities.keys()
@@ -129,15 +135,53 @@ public class A : Parent, I
         assert any(diagnostic["Code"] == "CS0246" for diagnostic in snapshot["_diagnostics"])
         assert any(edge["SourceTypeId"] == identities["A"] and edge["TargetTypeId"] is None
                    and edge["UnresolvedTarget"] == "Missing" for edge in edges)
-        assert run()["InputFingerprint"] == snapshot["InputFingerprint"]
+        warm = run()
+        assert warm["ReusedAssemblyCount"] == 3
+        assert warm["InputFingerprint"] == snapshot["InputFingerprint"]
+        for key in ("_files", "_types", "_assemblies", "_relationships", "_diagnostics"):
+            assert warm[key] == snapshot[key], key
         consumer["Defines"] = []
         consumer["MetadataReferences"].append(str(root / "missing.dll"))
         changed = run()
+        assert changed["ReusedAssemblyCount"] == 2
         assert changed["InputFingerprint"] != snapshot["InputFingerprint"]
         assert changed["IsPartial"] and any(d["Code"] == "AV1005" for d in changed["_diagnostics"])
         assert not any(edge["Kind"] == 2 and edge["TargetTypeId"] == identities["Api.B"]
                        for edge in changed["_relationships"])
         print("PASS: unresolved symbols, missing metadata, stable fingerprint, and effective compiler defines")
+
+        cache = root / "Library/ArchitectureVisualizer/Cache"
+        library_key = hashlib.sha256(b"Library").hexdigest().upper()
+        (cache / f"{library_key}.avcache").write_bytes(b"incomplete record")
+        repaired = run()
+        assert repaired["ReusedAssemblyCount"] == 2 and repaired["_relationships"] == changed["_relationships"]
+        assert run()["ReusedAssemblyCount"] == 3
+
+        library_source = Path(library["Sources"][0]["Path"])
+        stamp = library_source.stat()
+        library_source.write_text(library_source.read_text().replace("void Go()", "void Gx()"), encoding="utf-8")
+        os.utime(library_source, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        dependent_change = run()
+        assert library_source.stat().st_size == stamp.st_size
+        assert dependent_change["ReusedAssemblyCount"] == 1
+        assert any(d["Code"] == "CS0117" for d in dependent_change["_diagnostics"])
+
+        stamp = reference_copy.stat()
+        with reference_copy.open("r+b") as metadata:
+            metadata.seek(-1, os.SEEK_END)
+            metadata.write(b"\x01")
+        os.utime(reference_copy, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        assert run()["ReusedAssemblyCount"] == 2
+        print("PASS: intact reuse, cold recovery, same-size source and metadata changes, reverse dependents")
+
+        nested = root / "nested.rsp"
+        nested.write_text("-define:NESTED\n", encoding="utf-8")
+        response.write_text(f'@"{nested}"\n', encoding="utf-8")
+        assert run()["ReusedAssemblyCount"] == 2
+        assert run()["ReusedAssemblyCount"] == 2
+        request["ContextId"] = "Fixture | Changed context"
+        assert run()["ReusedAssemblyCount"] == 0
+        print("PASS: untracked response options bypass reuse and context changes are a full miss")
 
 
 if __name__ == "__main__":
