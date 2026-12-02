@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ArchitectureVisualizer.Analysis.Discovery;
@@ -22,16 +24,21 @@ namespace ArchitectureVisualizer.Editor.Windows
 
         private AnalysisSnapshot _snapshot;
         private GraphProjection _projection;
-        private GraphViewKind _view;
+        private readonly GraphQuery _query = new();
+        private readonly Stack<(GraphViewKind View, string Folder, string Namespace, int Depth,
+            IReadOnlyCollection<string> Files, IReadOnlyCollection<string> Types, string Focus)> _navigation = new();
         private bool _topToBottom;
         private string _scanError;
         private CancellationTokenSource _scanCancellation;
         private DependencyCanvas _canvas;
         private DependencyInspector _inspector;
+        private GraphQueryPanel _queryPanel;
+        private EnumField _viewMenu;
         private Button _scanButton;
         private Button _layoutButton;
         private Button _fitButton;
         private Label _hintLabel;
+        private Label _legend;
         private Label _resultLabel;
         private Label _statusLabel;
 
@@ -40,7 +47,7 @@ namespace ArchitectureVisualizer.Editor.Windows
         {
             var window = GetWindow<ArchitectureVisualizerWindow>();
             window.titleContent = new GUIContent(WindowTitle);
-            window.minSize = new Vector2(620, 340);
+            window.minSize = new Vector2(850, 420);
             window.Show();
         }
 
@@ -54,20 +61,37 @@ namespace ArchitectureVisualizer.Editor.Windows
                 root.styleSheets.Add(styleSheet);
 
             _canvas = new DependencyCanvas();
-            _inspector = new DependencyInspector(edge => _canvas.Select(null, edge), OpenSource);
-            _canvas.SelectionChanged += (node, edge) => _inspector.Show(_projection, node, edge, _snapshot);
+            _queryPanel = new GraphQueryPanel(_query, RefreshProjection, GoBack, node => _canvas.Select(node, null));
+            _inspector = new DependencyInspector(edge => _canvas.Select(null, edge), OpenSource, Drill, Focus);
+            _canvas.SelectionChanged += (node, edge) =>
+            {
+                _queryPanel.Select(node);
+                _inspector.Show(_projection, node, edge, _snapshot, _query.View, CanDrillGroup(node));
+            };
             _canvas.NodeActivated += node =>
             {
-                if (node.Locations.Count > 0)
+                if (CanDrillGroup(node))
+                    Drill(node, _query.View);
+                else if (_query.View == GraphViewKind.Assembly && node.Files.Count > 0)
+                    Drill(node, GraphViewKind.Script);
+                else if (node.Locations.Count > 0)
                     OpenSource(node.Locations[0]);
             };
             var content = new VisualElement();
             content.AddToClassList("av-content");
-            content.Add(_canvas);
+            content.Add(_queryPanel);
+            var graphPanel = new VisualElement();
+            graphPanel.AddToClassList("av-graph-panel");
+            graphPanel.Add(_canvas);
+            content.Add(graphPanel);
             content.Add(_inspector);
             _hintLabel = new Label("Scan Assets to build the dependency graph.") { pickingMode = PickingMode.Ignore };
             _hintLabel.AddToClassList("av-hint");
-            content.Add(_hintLabel);
+            graphPanel.Add(_hintLabel);
+            _legend = new Label("Solid · observed    Dashed · declared reference") { pickingMode = PickingMode.Ignore };
+            _legend.AddToClassList("av-legend");
+            _legend.style.display = DisplayStyle.None;
+            graphPanel.Add(_legend);
             _statusLabel = new Label("Ready");
             _statusLabel.name = "av-status";
             var status = new VisualElement();
@@ -76,9 +100,8 @@ namespace ArchitectureVisualizer.Editor.Windows
             root.Add(CreateToolbar());
             root.Add(content);
             root.Add(status);
-            _inspector.Show(null, null, null, null);
-            if (_snapshot != null)
-                DisplaySnapshot(_snapshot);
+            _inspector.Show(null, null, null, null, _query.View, false);
+            RefreshProjection();
         }
 
         private VisualElement CreateToolbar()
@@ -88,14 +111,28 @@ namespace ArchitectureVisualizer.Editor.Windows
             _scanButton = new Button(Scan) { name = "av-scan", text = "Scan Assets" };
             _scanButton.SetEnabled(_scanCancellation == null);
             toolbar.Add(_scanButton);
-            var view = new EnumField(_view) { name = "av-view", tooltip = "Graph view" };
-            view.RegisterValueChangedCallback(evt =>
+            _viewMenu = new EnumField(_query.View) { name = "av-view", tooltip = "Graph view" };
+            _viewMenu.RegisterValueChangedCallback(evt =>
             {
-                _view = (GraphViewKind)evt.newValue;
-                if (_snapshot != null)
-                    DisplaySnapshot(_snapshot);
+                _query.View = (GraphViewKind)evt.newValue;
+                _query.FileScope = _query.TypeScope = null;
+                _query.FocusNodeId = null;
+                _navigation.Clear();
+                RefreshProjection();
             });
-            toolbar.Add(view);
+            toolbar.Add(_viewMenu);
+            var search = new TextField
+            {
+                name = "av-search", label = "Search", isDelayed = true, value = _query.Search ?? string.Empty,
+                tooltip = "Search names and project paths."
+            };
+            search.AddToClassList("av-search");
+            search.RegisterValueChangedCallback(evt =>
+            {
+                _query.Search = evt.newValue;
+                RefreshProjection();
+            });
+            toolbar.Add(search);
             _fitButton = new Button(_canvas.Fit) { name = "av-fit", text = "Fit" };
             _fitButton.SetEnabled(false);
             toolbar.Add(_fitButton);
@@ -161,15 +198,17 @@ namespace ArchitectureVisualizer.Editor.Windows
         private void DisplaySnapshot(AnalysisSnapshot snapshot)
         {
             var showResultStatus = _scanCancellation == null || !ReferenceEquals(snapshot, _snapshot);
-            var projection = GraphProjection.Create(snapshot, _view);
+            var projection = GraphProjection.Create(snapshot, _query);
             _snapshot = snapshot;
             _projection = projection;
+            _queryPanel.Show(projection, _navigation.Count > 0);
             _canvas.SetGraph(projection, _topToBottom);
             var hasNodes = projection.Nodes.Count > 0;
             _fitButton.SetEnabled(hasNodes);
             _layoutButton.SetEnabled(hasNodes);
             _hintLabel.style.display = hasNodes ? DisplayStyle.None : DisplayStyle.Flex;
-            _hintLabel.text = _view == GraphViewKind.Script ? "No scripts found under Assets." : "No types found under Assets.";
+            _legend.style.display = hasNodes && _query.View == GraphViewKind.Assembly ? DisplayStyle.Flex : DisplayStyle.None;
+            _hintLabel.text = "No nodes match this scope and filters.";
             if (!showResultStatus)
                 return;
             if (_scanError != null)
@@ -178,7 +217,74 @@ namespace ArchitectureVisualizer.Editor.Windows
                 return;
             }
             var status = snapshot.IsPartial ? $"Partial scan · {snapshot.Diagnostics.Count} diagnostics" : "Scan ready";
-            _statusLabel.text = $"{status} · {projection.Nodes.Count} nodes · {projection.Edges.Count} edges";
+            _statusLabel.text = $"{status} · {projection.Nodes.Count}/{projection.TotalNodeCount} nodes · " +
+                $"{projection.Edges.Count}/{projection.TotalEdgeCount} edges";
+        }
+
+        private void RefreshProjection()
+        {
+            if (_snapshot == null)
+                _queryPanel.Show(null, false);
+            else
+                DisplaySnapshot(_snapshot);
+        }
+
+        private void Focus(GraphNode node)
+        {
+            _query.FocusNodeId = node.Id;
+            RefreshProjection();
+        }
+
+        private bool CanDrillGroup(GraphNode node) => node?.GroupPath != null && (_query.View switch
+        {
+            GraphViewKind.Folder => node.GroupPath != _query.FolderRoot || _query.GroupDepth == 0,
+            GraphViewKind.Namespace => node.GroupPath != _query.NamespaceRoot || _query.GroupDepth == 0,
+            _ => false
+        });
+
+        private void Drill(GraphNode node, GraphViewKind view)
+        {
+            _navigation.Push((_query.View, _query.FolderRoot, _query.NamespaceRoot, _query.GroupDepth,
+                _query.FileScope, _query.TypeScope, _query.FocusNodeId));
+            _query.FocusNodeId = null;
+            _query.View = view;
+            switch (view)
+            {
+                case GraphViewKind.Folder:
+                    _query.FolderRoot = node.GroupPath;
+                    _query.GroupDepth = Math.Max(1, _query.GroupDepth);
+                    break;
+                case GraphViewKind.Namespace:
+                    _query.NamespaceRoot = node.GroupPath;
+                    _query.GroupDepth = Math.Max(1, _query.GroupDepth);
+                    break;
+                case GraphViewKind.Script:
+                    _query.FileScope = node.Files.Select(file => file.Id).ToArray();
+                    _query.TypeScope = null;
+                    break;
+                case GraphViewKind.Class:
+                    _query.TypeScope = node.Types.Select(type => type.Id).ToArray();
+                    _query.FileScope = node.Files.Select(file => file.Id).ToArray();
+                    break;
+            }
+            _viewMenu.SetValueWithoutNotify(view);
+            RefreshProjection();
+        }
+
+        private void GoBack()
+        {
+            if (_navigation.Count == 0)
+                return;
+            var state = _navigation.Pop();
+            _query.View = state.View;
+            _query.FolderRoot = state.Folder;
+            _query.NamespaceRoot = state.Namespace;
+            _query.GroupDepth = state.Depth;
+            _query.FileScope = state.Files;
+            _query.TypeScope = state.Types;
+            _query.FocusNodeId = state.Focus;
+            _viewMenu.SetValueWithoutNotify(state.View);
+            RefreshProjection();
         }
 
         private void ChangeLayout()
@@ -192,8 +298,11 @@ namespace ArchitectureVisualizer.Editor.Windows
 
         private void OpenSource(SourceLocation location)
         {
-            var script = AssetDatabase.LoadAssetAtPath<MonoScript>(location.AssetPath);
-            if (script == null || !AssetDatabase.OpenAsset(script, location.Line, location.Column))
+            var asset = AssetDatabase.LoadMainAssetAtPath(location.AssetPath);
+            var opened = asset != null && (asset is MonoScript
+                ? AssetDatabase.OpenAsset(asset, location.Line, location.Column)
+                : AssetDatabase.OpenAsset(asset));
+            if (!opened)
                 _statusLabel.text = $"Could not open {location}.";
         }
 

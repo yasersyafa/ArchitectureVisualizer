@@ -17,16 +17,63 @@
     margin-right: 4px;
 }
 
+.av-search {
+    flex-grow: 1;
+    min-width: 90px;
+}
+
+.av-search > .unity-base-field__label {
+    min-width: 48px;
+}
+
 .av-content {
     flex-grow: 1;
     flex-direction: row;
     min-height: 0;
 }
 
+.av-graph-panel {
+    flex-grow: 1;
+    min-width: 0;
+}
+
 .av-graph {
     flex-grow: 1;
     overflow: hidden;
     background-color: rgba(105, 112, 123, 0.13);
+}
+
+.av-legend {
+    position: absolute;
+    left: 8px;
+    bottom: 6px;
+    font-size: 10px;
+}
+
+.av-query-panel {
+    width: 215px;
+    flex-shrink: 0;
+    border-right-width: 1px;
+    border-right-color: rgba(128, 128, 128, 0.3);
+}
+
+.av-query-controls {
+    max-height: 68%;
+}
+
+.av-query-panel .unity-base-field__label {
+    min-width: 83px;
+    font-size: 11px;
+}
+
+.av-hierarchy {
+    flex-grow: 1;
+    min-height: 44px;
+}
+
+.av-hierarchy-heading {
+    padding: 4px 7px;
+    -unity-font-style: bold;
 }
 
 .av-hint {
@@ -52,6 +99,10 @@
 .av-node-selected {
     border-width: 2px;
     border-color: rgb(218, 141, 38);
+}
+
+.av-node-boundary {
+    background-color: rgba(121, 128, 139, 0.15);
 }
 
 .av-inspector {

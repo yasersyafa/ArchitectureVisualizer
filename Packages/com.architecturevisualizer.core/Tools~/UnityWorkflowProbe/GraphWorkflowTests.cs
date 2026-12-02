@@ -12,7 +12,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 
-public sealed class GraphWorkflowTests
+public sealed partial class GraphWorkflowTests
 {
     private const string ReadmeEditor = "Assets/TutorialInfo/Scripts/Editor/ReadmeEditor.cs";
     private static bool _interceptSource;
@@ -85,6 +85,10 @@ public sealed class GraphWorkflowTests
             Assert.That(canvas.contentRect.height, Is.GreaterThan(44), "Fit needs a laid-out graph viewport.");
             Submit(root.Q<Button>("av-fit"));
             Assert.That(Field<float>(canvas, "_zoom"), Is.LessThanOrEqualTo(1));
+            var layout = root.Q<Button>("av-layout");
+            Submit(layout);
+            Assert.That(layout.text, Is.EqualTo("Top to bottom"));
+            Assert.That(positions[to.Id].y, Is.GreaterThan(positions[from.Id].y));
 
             root.Q<EnumField>("av-view").value = GraphViewKind.Class;
             Assert.That(Field<AnalysisSnapshot>(window, "_snapshot"), Is.SameAs(snapshot));

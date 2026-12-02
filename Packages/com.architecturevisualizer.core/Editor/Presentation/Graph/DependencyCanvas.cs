@@ -73,6 +73,7 @@ namespace ArchitectureVisualizer.Editor.Graph
             {
                 var label = new Label(node.Label) { tooltip = node.Detail, pickingMode = PickingMode.Ignore };
                 label.AddToClassList("av-node");
+                label.EnableInClassList("av-node-boundary", node.IsBoundary);
                 label.style.width = NodeWidth;
                 label.style.height = NodeHeight;
                 _nodeLayer.Add(label);
@@ -220,11 +221,9 @@ namespace ArchitectureVisualizer.Editor.Graph
             var bestDistance = 7f;
             foreach (var edge in _graph.Edges)
             {
-                if (!TryGetSegment(edge, out var start, out var end))
+                if (!TryGetRoute(edge, out var route))
                     continue;
-                var segment = end - start;
-                var t = Mathf.Clamp01(Vector2.Dot(point - start, segment) / segment.sqrMagnitude);
-                var distance = Vector2.Distance(point, start + segment * t);
+                var distance = route.DistanceTo(point);
                 if (distance < bestDistance)
                 {
                     bestDistance = distance;
@@ -234,8 +233,18 @@ namespace ArchitectureVisualizer.Editor.Graph
             return closest;
         }
 
-        private bool TryGetSegment(GraphEdge edge, out Vector2 start, out Vector2 end)
+        private bool TryGetRoute(GraphEdge edge, out EdgeRoute route)
         {
+            if (edge.IsInternal)
+            {
+                var corner = _positions[edge.SourceId] + new Vector2(NodeWidth, 0);
+                var start = (corner + new Vector2(0, 10)) * _zoom + _pan;
+                var end = (corner + new Vector2(0, NodeHeight - 10)) * _zoom + _pan;
+                var outset = Vector2.right * Mathf.Max(10, 22 * _zoom);
+                route = new EdgeRoute(start, end, start + outset, end + outset, true);
+                return true;
+            }
+
             var from = _positions[edge.SourceId] + HalfNode;
             var to = _positions[edge.TargetId] + HalfNode;
             var delta = to - from;
@@ -246,12 +255,13 @@ namespace ArchitectureVisualizer.Editor.Graph
             var toInset = Inset(-direction, offset);
             if (delta.magnitude <= fromInset + toInset)
             {
-                start = end = default;
+                route = default;
                 return false;
             }
 
-            start = (from + offset + direction * fromInset) * _zoom + _pan;
-            end = (to + offset - direction * toInset) * _zoom + _pan;
+            var source = (from + offset + direction * fromInset) * _zoom + _pan;
+            var target = (to + offset - direction * toInset) * _zoom + _pan;
+            route = new EdgeRoute(source, target, source, target, false);
             return true;
         }
 
@@ -266,11 +276,9 @@ namespace ArchitectureVisualizer.Editor.Graph
             var painter = context.painter2D;
             foreach (var edge in _graph.Edges)
             {
-                if (!TryGetSegment(edge, out var start, out var end))
+                if (!TryGetRoute(edge, out var route))
                     continue;
-                var min = Vector2.Min(start, end) - Vector2.one * 12;
-                var size = Vector2.Max(start, end) - min + Vector2.one * 12;
-                if (!new Rect(min, size).Overlaps(contentRect))
+                if (!route.Bounds.Overlaps(contentRect))
                     continue;
 
                 var selected = edge == _selectedEdge;
@@ -280,17 +288,91 @@ namespace ArchitectureVisualizer.Editor.Graph
                     : incoming ? new Color(0.24f, 0.61f, 0.92f)
                     : EditorGUIUtility.isProSkin ? new Color(0.65f, 0.68f, 0.72f) : new Color(0.30f, 0.35f, 0.44f);
                 painter.lineWidth = selected || outgoing || incoming ? 2.6f : 1.5f;
-                var direction = (end - start).normalized;
-                var perpendicular = new Vector2(-direction.y, direction.x);
-                var length = Mathf.Min(10, (end - start).magnitude * 0.45f);
-                var arrowBase = end - direction * length;
+                var dashed = edge.DeclaredReferences.Count > 0 && edge.OccurrenceCount == 0;
                 painter.BeginPath();
+                if (route.IsLoop)
+                {
+                    DrawSegment(painter, route.Start, route.BendStart, dashed);
+                    DrawSegment(painter, route.BendStart, route.BendEnd, dashed);
+                }
+                var lastStart = route.IsLoop ? route.BendEnd : route.Start;
+                DrawSegment(painter, lastStart, route.End, dashed);
+                DrawArrow(painter, lastStart, route.End);
+                painter.Stroke();
+            }
+        }
+
+        private static void DrawSegment(Painter2D painter, Vector2 start, Vector2 end, bool dashed)
+        {
+            if (!dashed)
+            {
                 painter.MoveTo(start);
                 painter.LineTo(end);
-                painter.MoveTo(arrowBase + perpendicular * (length * 0.5f));
-                painter.LineTo(end);
-                painter.LineTo(arrowBase - perpendicular * (length * 0.5f));
-                painter.Stroke();
+                return;
+            }
+
+            var length = Vector2.Distance(start, end);
+            var direction = (end - start).normalized;
+            var dash = Mathf.Max(6, length / 80);
+            for (float distance = 0; distance < length; distance += dash * 1.65f)
+            {
+                painter.MoveTo(start + direction * distance);
+                painter.LineTo(start + direction * Mathf.Min(length, distance + dash));
+            }
+        }
+
+        private static void DrawArrow(Painter2D painter, Vector2 start, Vector2 end)
+        {
+            var direction = (end - start).normalized;
+            var perpendicular = new Vector2(-direction.y, direction.x);
+            var length = Mathf.Min(10, (end - start).magnitude * 0.45f);
+            var arrowBase = end - direction * length;
+            painter.MoveTo(arrowBase + perpendicular * (length * 0.5f));
+            painter.LineTo(end);
+            painter.LineTo(arrowBase - perpendicular * (length * 0.5f));
+        }
+
+        private readonly struct EdgeRoute
+        {
+            public readonly Vector2 Start;
+            public readonly Vector2 End;
+            public readonly Vector2 BendStart;
+            public readonly Vector2 BendEnd;
+            public readonly bool IsLoop;
+
+            public EdgeRoute(Vector2 start, Vector2 end, Vector2 bendStart, Vector2 bendEnd, bool isLoop)
+            {
+                Start = start;
+                End = end;
+                BendStart = bendStart;
+                BendEnd = bendEnd;
+                IsLoop = isLoop;
+            }
+
+            public Rect Bounds
+            {
+                get
+                {
+                    var min = Vector2.Min(Vector2.Min(Start, End), Vector2.Min(BendStart, BendEnd)) - Vector2.one * 12;
+                    var max = Vector2.Max(Vector2.Max(Start, End), Vector2.Max(BendStart, BendEnd)) + Vector2.one * 12;
+                    return new Rect(min, max - min);
+                }
+            }
+
+            public float DistanceTo(Vector2 point)
+            {
+                if (!IsLoop)
+                    return Distance(point, Start, End);
+                return Mathf.Min(Distance(point, Start, BendStart),
+                    Mathf.Min(Distance(point, BendStart, BendEnd), Distance(point, BendEnd, End)));
+            }
+
+            private static float Distance(Vector2 point, Vector2 start, Vector2 end)
+            {
+                var segment = end - start;
+                var distance = segment.sqrMagnitude;
+                var t = distance > 0 ? Mathf.Clamp01(Vector2.Dot(point - start, segment) / distance) : 0;
+                return Vector2.Distance(point, start + segment * t);
             }
         }
     }

@@ -51,12 +51,23 @@ default graph scope is `Assets/`. The worker analyzes source using the
 captured defines and compiler options and flags missing inputs and possible
 source-generator output as partial coverage.
 
+Assembly records preserve asmdef paths, GUIDs and literal declarations.
+File records preserve Unity's actual assembly membership and the asmref
+that contributed the file when present. The worker adds referenced
+metadata-only targets as boundary records.
+
 Unity ignores `Tools~` during package import. The worker uses its own public
 Roslyn dependencies and is published into the project's `Library/` directory.
 
 ## Presentation
 
 Unity UI Toolkit with a custom graph canvas.
+
+All five views project the current immutable snapshot. Folder and Namespace
+groups use path segments and namespace segments respectively. Assembly
+edges carry separate declared and observed evidence. Search, filters and
+bounded directional traversal operate on the projection. Internal edges
+remain inspectable even when hidden on the canvas.
 
 ## Coding Conventions
 

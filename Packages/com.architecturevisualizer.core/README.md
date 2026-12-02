@@ -12,8 +12,6 @@ maintain scalable and loosely coupled codebases.
 
 ## Planned Features
 
-- Assembly definition dependency visualization
-- Folder-based dependency visualization
 - Interactive dependency graph
 - Source code dependency navigation
 - Circular dependency detection
@@ -45,19 +43,26 @@ Repeat this step after updating the analyzer or recreating `Library/`. Package r
 
 ## Usage
 
-Open **Tools > Architecture Visualizer > Open Window** and choose **Scan Assets**. The scan uses the current Editor compilation context and includes project-owned scripts under `Assets/`. Use the view selector to switch between **Script** and **Class** on the same scan.
+Open **Tools > Architecture Visualizer > Open Window** and choose **Scan Assets**. The scan uses the current Editor compilation context and includes project-owned scripts under `Assets/`. Switch among **Script**, **Class**, **Folder**, **Namespace**, and **Assembly** on the same scan.
 
 - Click a node to inspect incoming and outgoing dependencies. The highlighted arrows are blue for incoming and amber for outgoing.
 - Click an edge or a dependency in the inspector to see its relationship count, occurrence count, and source evidence. Click a source location to open it.
 - Drag a node to move it. Drag the background or middle-drag to pan. Scroll to zoom and use **Fit** to see the full graph. The layout button changes the direction of the hierarchy.
+- In **Folder**, enter a folder root and group depth. In **Namespace**, set a namespace root or select the global namespace from the hierarchy. Select a group to drill into it or view its scripts and classes. **Back** restores the previous drill-down scope.
+- Select **Internal dependencies** on a group to inspect the evidence within it. **Show internal arrows** draws that relationship on the canvas.
+- In **Assembly**, solid arrows show observed use and dashed arrows show declared references with no visible use. Select an edge to see each channel. Select an assembly to inspect its asmdef and any asmref assets that contribute scripts.
+- Search by name or path. Use the filters for Editor/runtime assemblies, confidence, dependency kind, and path exclusions. Press Enter to apply a typed value. Path exclusions accept semicolon-separated project paths.
+- Select a node and choose **Focus neighborhood**. Choose **Incoming**, **Outgoing**, or **Both** and set depth to one for direct dependencies or higher for transitive traversal.
 
-Open scan diagnostics to see missing inputs or possible source-generator gaps when a result is partial. The Script inspector lists ambiguous target files for partial types. Use Class view to see dependencies on the type itself.
+**Show boundary dependencies** adds one hop from the current scope, including referenced package and compiled assembly metadata where available. Script and Folder views need a known source location to place a target. The Script inspector lists ambiguous target files for partial types. Class view can group those references by the type itself.
+
+Open whole-scan diagnostics to see missing inputs or possible source-generator gaps when a result is partial.
 
 ## Development Status
 
 - Version: 0.1.0
 - Status: Early Development
-- Current milestone: Script and Class graph
+- Current milestone: Architecture views
 
 ## Author
 
