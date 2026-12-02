@@ -49,6 +49,7 @@ Require(vertical[a.Id].Y < vertical[b.Id].Y, "Expected the same hierarchy in top
 Console.WriteLine("PASS: deterministic, non-overlapping layout for cycles and disconnected nodes in both orientations");
 ArchitectureChecks.Run();
 DiagnosticsChecks.Run();
+RuleChecks.Run();
 
 static void Require(bool condition, string message)
 {

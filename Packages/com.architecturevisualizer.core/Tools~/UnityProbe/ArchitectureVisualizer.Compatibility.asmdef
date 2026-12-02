@@ -3,6 +3,7 @@
   "references": [
     "ArchitectureVisualizer.Analysis",
     "ArchitectureVisualizer.Core",
+    "ArchitectureVisualizer.Infrastructure",
     "ArchitectureVisualizer.Editor"
   ],
   "includePlatforms": [
