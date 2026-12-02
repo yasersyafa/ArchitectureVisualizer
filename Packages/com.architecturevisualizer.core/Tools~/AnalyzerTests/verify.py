@@ -6,7 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 
-def main(executable, core_library):
+def main(executable, core_library, snapshot_path=None):
     with TemporaryDirectory(prefix="av-analyzer-", dir=os.environ["TMPDIR"]) as scratch:
         root = Path(scratch)
 
@@ -52,6 +52,10 @@ def main(executable, core_library):
 namespace Other { public class B { } }
 """),
             source("B.Part", "namespace Api { public partial class B { } }"),
+            source("Cycles", """public class CycleA { public CycleB Neighbor; }
+public class CycleB { public CycleA Neighbor; }
+public class Isolated { }
+"""),
         ])
         response = root / "consumer.rsp"
         response.write_text("-define:RESPONSE\n", encoding="utf-8")
@@ -90,6 +94,8 @@ public class A : Parent, I
             return json.loads(result.stdout)
 
         snapshot = run()
+        if snapshot_path is not None:
+            Path(snapshot_path).write_text(json.dumps(snapshot), encoding="utf-8")
         assert snapshot["SchemaVersion"] == 1 and snapshot["ContextId"] == request["ContextId"]
         assert len(snapshot["InputFingerprint"]) == 64
         identities = {record["MetadataName"]: record["Id"] for record in snapshot["_types"]}
@@ -133,4 +139,4 @@ public class A : Parent, I
 
 
 if __name__ == "__main__":
-    main(str(Path(sys.argv[1]).resolve()), str(Path(sys.argv[2]).resolve()))
+    main(str(Path(sys.argv[1]).resolve()), str(Path(sys.argv[2]).resolve()), *sys.argv[3:])
