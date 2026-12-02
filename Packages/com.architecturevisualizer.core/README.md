@@ -71,6 +71,10 @@ The lookup type argument identifies the service contract. Registration uses the 
 
 Add `EventPublishers` and `EventSubscribers` arrays to opt in to Event Bus roles. Example method IDs are `M:MyGame.Bus.Publish``1(``0)` and `M:MyGame.Bus.Subscribe``1(System.Action{``0})`. A role uses the resolved generic event argument or a `typeof(Event)` passed as the first parameter. The publisher and subscriber each point to the event type. Delivery and dispatch order remain runtime behavior.
 
+Set `SingletonAnalysis` to `true` to classify static access to self-typed members on classes with private constructors. The separate inferred Singleton role describes the shape of the API. Instance lifetime and uniqueness depend on runtime behavior.
+
+Add `StateTransitions` with exact method IDs such as `M:MyGame.Machine.Set(MyGame.IState)`. The analyzer records a state interface or abstract base as a contract. Explicit concrete generic types, object creation, and statically sealed values identify transition targets. Dynamically chosen, interface-valued, or generic-unbound targets remain unresolved.
+
 ### Diagnostics
 
 Choose **Diagnostics** in the toolbar. **Visible graph** uses current scope and filters, including retained internal evidence. **Whole snapshot** measures project-owned types and also reports assembly declaration cycles in their own channel. Choose a cycle or rule finding to open its evidence.

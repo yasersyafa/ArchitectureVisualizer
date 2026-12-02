@@ -152,7 +152,8 @@ namespace ArchitectureVisualizer.Core.Models
         Attribute, Delegate, EventSubscribe, EventUnsubscribe, EventInvoke, ExtensionInvocation,
         Cast, TypeCheck, TypeOf, UnityComponentLookup, UnityObjectLookup, SerializedType,
         RequireComponent, UnityMonoBehaviour, UnityScriptableObject, UnityEventReference,
-        ServiceLookup, ServiceRegistration, InferredServiceBinding, EventBusPublish, EventBusSubscribe
+        ServiceLookup, ServiceRegistration, InferredServiceBinding, EventBusPublish, EventBusSubscribe,
+        SingletonAccess, InferredSingletonRole, StateContract, StateTransition
     }
 
     [DataContract]
@@ -165,7 +166,7 @@ namespace ArchitectureVisualizer.Core.Models
         [DataMember] private DependencyEvidence[] _evidence;
 
         public bool IsResolved => TargetTypeId != null;
-        public bool IsInferred => Kind == DependencyKind.InferredServiceBinding;
+        public bool IsInferred => Kind is DependencyKind.InferredServiceBinding or DependencyKind.InferredSingletonRole;
         public bool IsConfirmed => IsResolved && !IsInferred;
         public string Confidence => IsInferred ? "Inferred" : IsResolved ? "Confirmed" : "Unresolved";
         public IReadOnlyList<DependencyEvidence> Evidence => Array.AsReadOnly(_evidence);

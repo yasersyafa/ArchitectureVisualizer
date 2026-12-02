@@ -133,9 +133,8 @@ namespace ArchitectureVisualizer.Diagnostics.Services
 
                 var level = view == GraphViewKind.Class ? CycleLevel.SourceTypes :
                     HasUnderlyingCycleAcrossGroups(links) ? CycleLevel.Projected : CycleLevel.AggregateOnly;
-                var evidenceLinks = component.Count == 1
-                    ? links.SelectMany(edge => edge.Evidence).Where(item => IsExplicitSelfKind(item.Relationship.Kind))
-                    : links.SelectMany(edge => edge.Evidence);
+                var evidenceLinks = links.SelectMany(edge => edge.Evidence).Where(item => item.Relationship.IsConfirmed &&
+                    (component.Count > 1 || IsExplicitSelfKind(item.Relationship.Kind)));
                 yield return new CycleFinding(level, view, members, evidenceLinks.Select(item => item.Occurrence.Source));
             }
         }

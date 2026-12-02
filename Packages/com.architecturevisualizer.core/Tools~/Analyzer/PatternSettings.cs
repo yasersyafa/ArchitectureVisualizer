@@ -16,6 +16,8 @@ namespace ArchitectureVisualizer.Analyzer
         public string[] ServiceRegistrations { get; set; } = Array.Empty<string>();
         public string[] EventPublishers { get; set; } = Array.Empty<string>();
         public string[] EventSubscribers { get; set; } = Array.Empty<string>();
+        public string[] StateTransitions { get; set; } = Array.Empty<string>();
+        public bool SingletonAnalysis { get; set; }
         public byte[] Fingerprint { get; private set; } = Array.Empty<byte>();
 
         public static PatternSettings Load(string root, List<AnalysisDiagnostic> diagnostics)
@@ -32,6 +34,7 @@ namespace ArchitectureVisualizer.Analyzer
                 settings.ServiceRegistrations = ReadMethods(settings.ServiceRegistrations, nameof(ServiceRegistrations), diagnostics);
                 settings.EventPublishers = ReadMethods(settings.EventPublishers, nameof(EventPublishers), diagnostics);
                 settings.EventSubscribers = ReadMethods(settings.EventSubscribers, nameof(EventSubscribers), diagnostics);
+                settings.StateTransitions = ReadMethods(settings.StateTransitions, nameof(StateTransitions), diagnostics);
                 return settings;
             }
             catch (FileNotFoundException) { }

@@ -176,7 +176,7 @@ namespace ArchitectureVisualizer.Core.Graph
                 {
                     if (!_files.TryGetValue(occurrence.SourceFileId, out var file))
                         continue;
-                    var source = relationship.Kind == DependencyKind.InferredServiceBinding &&
+                    var source = relationship.IsInferred &&
                         _types.TryGetValue(relationship.SourceTypeId, out var contract)
                         ? GroupForTarget(contract, contract.Declarations, out _)
                         : GroupForSource(relationship.SourceTypeId, file);

@@ -14,7 +14,7 @@ namespace ArchitectureVisualizer.Analyzer
 {
     internal static class SemanticAnalyzer
     {
-        internal const string Version = "1.3.1";
+        internal const string Version = "1.4.0";
 
         public static AnalysisSnapshot Analyze(ScanRequest request)
         {
@@ -124,7 +124,7 @@ namespace ArchitectureVisualizer.Analyzer
                         RecordRelationship(model, source, use, relationships, boundaryTypes, boundaryIdentities);
                         foreach (var classified in unity.Classify(model, node, use))
                             RecordRelationship(model, source, classified, relationships, boundaryTypes, boundaryIdentities);
-                        foreach (var classified in patterns.Classify(model, node))
+                        foreach (var classified in patterns.Classify(model, node, use))
                             RecordRelationship(model, source, classified, relationships, boundaryTypes, boundaryIdentities);
                     }
                 }

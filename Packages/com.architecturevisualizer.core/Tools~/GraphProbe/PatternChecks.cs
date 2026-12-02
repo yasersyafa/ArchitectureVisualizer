@@ -13,7 +13,7 @@ internal static class PatternChecks
     public static void Run(AnalysisSnapshot snapshot)
     {
         var graph = Project(DependencyConfidence.Inferred);
-        var edge = graph.Edges.Single();
+        var edge = graph.Edges.Single(item => !item.IsInternal);
         var service = graph.Nodes.Single(node => node.Label == "Service");
         var contract = graph.Nodes.Single(node => node.Label == "IService");
         Require(edge.SourceId == contract.Id && edge.TargetId == service.Id && edge.InferredOccurrenceCount == 1 &&
@@ -58,8 +58,19 @@ internal static class PatternChecks
         }
         Console.WriteLine("PASS: event role projection and JSON/CSV metadata without delivery edges");
 
+        var singleton = graph.Edges.Single(item => item.IsInternal);
+        var inferredReport = GraphDiagnostics.Analyze(snapshot, graph, GraphViewKind.Class, DiagnosticsScope.VisibleGraph, 0);
+        Require(singleton.Evidence.All(item => item.Relationship.Kind == DependencyKind.InferredSingletonRole) &&
+            singleton.InferredOccurrenceCount == 2 && inferredReport.Cycles.Count == 0 &&
+            inferredReport.Metrics[singleton.SourceId].IsIsolated, "Singleton role is inferred, outside confirmed diagnostics.");
+        var states = Project(DependencyConfidence.Confirmed).Edges.SelectMany(item => item.Evidence).ToArray();
+        Require(states.Count(item => item.Relationship.Kind == DependencyKind.StateContract) == 7 &&
+            states.Count(item => item.Relationship.Kind == DependencyKind.StateTransition) == 3,
+            "Confirmed state contracts and explicit concrete state targets must remain separate.");
+        Console.WriteLine("PASS: inferred singleton roles and confirmed state relationships stay separate");
+
         GraphProjection Project(DependencyConfidence confidence) => GraphProjection.Create(snapshot,
-            new GraphQuery { View = GraphViewKind.Class, Confidence = confidence });
+            new GraphQuery { View = GraphViewKind.Class, Confidence = confidence, ShowInternal = true });
     }
 
     private static void Require(bool condition, string message)

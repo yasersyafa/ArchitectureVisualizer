@@ -45,6 +45,8 @@ def verify(executable, core_library, snapshot_path):
             "ServiceRegistrations": ["M:AvPatterns.Locator.Register``2"],
             "EventPublishers": ["M:AvPatterns.Bus.Publish``1(``0)", "M:AvPatterns.Bus.Publish(System.Type)"],
             "EventSubscribers": ["M:AvPatterns.Bus.Subscribe``1(System.Action{``0})"],
+            "SingletonAnalysis": True,
+            "StateTransitions": ["M:AvPatterns.Machine.Set(AvPatterns.IMode)", "M:AvPatterns.Machine.Set``1"],
         }), encoding="utf-8")
         enabled = run()
         assert enabled["ReusedAssemblyCount"] == 0 and enabled["InputFingerprint"] != disabled["InputFingerprint"]
@@ -64,6 +66,16 @@ def verify(executable, core_library, snapshot_path):
         assert publish == {("AvPatterns.Publisher", "AvPatterns.Updated", 2), ("AvPatterns.Publisher", None, 1)}, publish
         assert subscribe == {("AvPatterns.Subscriber", "AvPatterns.Updated", 1), ("AvPatterns.Subscriber", None, 1)}, subscribe
         assert sum(len(edge["_evidence"]) for edge in enabled["_relationships"] if edge["Kind"] == 30) == 4
+        access = relations(enabled, 32)
+        role = relations(enabled, 33)
+        contracts = relations(enabled, 34)
+        transition = relations(enabled, 35)
+        assert access == {("AvPatterns.StoreClient", "AvPatterns.SharedStore", 2)}, access
+        assert role == {("AvPatterns.SharedStore", "AvPatterns.SharedStore", 2)}, role
+        assert contracts == {("AvPatterns.Driver", "AvPatterns.IMode", 7)}, contracts
+        assert transition == {("AvPatterns.Driver", "AvPatterns.IdleMode", 1),
+                              ("AvPatterns.Driver", "AvPatterns.ActiveMode", 2), ("AvPatterns.Driver", None, 1)}, transition
+        assert sum(len(edge["_evidence"]) for edge in enabled["_relationships"] if edge["Kind"] == 35) == 7
         warm = run()
         assert warm["ReusedAssemblyCount"] == 1 and warm["_relationships"] == enabled["_relationships"]
         Path(snapshot_path).write_text(json.dumps(enabled), encoding="utf-8")
@@ -73,6 +85,7 @@ def verify(executable, core_library, snapshot_path):
         assert not any(edge["Kind"] >= 27 for edge in invalid["_relationships"])
         print("PASS: opt-in locator roles, inferred binding, unresolved generics, lookalikes, cache and invalid configuration")
         print("PASS: event publishers and subscribers point to the event type, with generic and runtime targets unresolved")
+        print("PASS: singleton static access and distinct inference, state contract and explicit transitions, unknown targets")
 
 
 if __name__ == "__main__":
