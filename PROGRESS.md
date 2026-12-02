@@ -304,3 +304,12 @@ Live pattern verification remains part of 6f. The next implementation criterion 
 - The same command with filter `GraphSupportsBoxSelectionAndGroupDragging` and `av-m6-selection-verified` log/result basenames exited 0 with the added assertion across a new filtered projection. One passed.
 
 Physical mouse and visual theme checks on the pinned Editor remain **perlu cek di Unity**. The next implementation criterion is **6e, alternate layout and saved positions**.
+
+### 6e Alternate layout and saved positions checkpoint
+
+`8821de9e94cf5b40c162f98c97cbd8d6890af52d` adds an alphabetical grid alongside both existing hierarchical orientations. Remember Positions is opt-in. User-moved positions are saved by stable node ID, view and layout in the existing project UserSettings asset. Reset applies to the current view and layout.
+
+- Repeated the 6a GraphProbe build, then `dotnet "$TMPDIR/av-m6-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" "$TMPDIR/av-m6-layout-exports" < "$TMPDIR/av-m6-regression.json"`. Both exited 0. Twelve groups passed, including deterministic, nonoverlapping grid cells distinct from the hierarchy.
+- Repeated the 6d full Unity test command with `av-m6-layout` log/result basenames. Exit 0, six passed, zero failed. `GraphRemembersPositionsByViewAndLayout` moved an actual scanned node and verified retention across search, separate layouts and views, close and reopen with a new scan, and reset to the computed layout. The preceding selection and workflow tests also passed.
+
+The next implementation criterion is **6f, minimap and P2 gate**. Pinned-version checks remain **perlu cek di Unity**.
