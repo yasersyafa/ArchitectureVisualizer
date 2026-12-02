@@ -48,6 +48,7 @@ var vertical = GraphLayout.Compute(classes, topToBottom: true);
 Require(vertical[a.Id].Y < vertical[b.Id].Y, "Expected the same hierarchy in top-to-bottom orientation.");
 Console.WriteLine("PASS: deterministic, non-overlapping layout for cycles and disconnected nodes in both orientations");
 ArchitectureChecks.Run();
+DiagnosticsChecks.Run();
 
 static void Require(bool condition, string message)
 {
