@@ -7,7 +7,7 @@
 - The embedded UPM package `Packages/com.architecturevisualizer.core` already supplies six Editor-only assemblies, an engine-independent Core boundary, and a UI Toolkit window with a Core smoke button. Keep that package layout and the existing menu at **Tools > Architecture Visualizer > Open Window**. The specs propose an Assets layout and an Architecture Explorer menu. The existing name and layout govern this implementation.
 - Core holds `NodeKind`. Its unused `UnityEngine` import conflicts with the declared no-engine boundary and warrants a compile check. The remaining Analysis, Metrics, Diagnostics, and Infrastructure folders are scaffolding. There is no semantic analyzer, graph implementation, asmref, custom compiler response file, or committed test assembly.
 - The project pins Unity `6000.3.19f1`, uses URP 17.3.0 and Input System 1.19.0, and declares the Unity Test Framework 1.6.0 and Pipeline 1.0.1. `SampleScene` is the configured scene. The only installed Editor found so far is `6000.6.8f1`. Use a scratch copy for checks to avoid project upgrades or generated files in the worktree. Target-version checks remain pending if the pinned Editor is unavailable.
-- Follow PRD §11 and TDD §13 in order. The current scope is Milestone 4 and AC-07.
+- Follow PRD §11 and TDD §13 in order. The current scope is Milestone 5.
 
 ## Ordered roadmap
 
@@ -180,3 +180,12 @@ The worktree was clean at `01d97238b1e8419fcce7c3d56098ea321583a446`. Checks **1
 ### Next unfinished criteria
 
 **Perlu cek di Unity on 6000.3.19f1:** carry forward **1c, 2a, 2c, and the Milestone 3 target Editor checks**. Also run the Milestone 4 Unity classification, rules and diagnostics workflow probes on the pinned Editor. Visible docking and theme review, actual external source-editor launch and the pinned-version player build remain unverified. Diagnostics use known static evidence when the scan reports partial coverage. The next implementation milestone is 5.
+
+## Milestone 5 execution order
+
+The worktree was clean at `6ee71e1c52b2cbfec57dafc81942eb18be23900e`. The operator reported less than 5% of the current five-hour Codex limit. Checkpoint the first verified slice early. The pinned Unity gates above remain **perlu cek di Unity**.
+
+1. **5a. Lifecycle checkpoint.** Cancel explicitly and guard publication by generation. Verify canceled and superseded work cannot replace the last valid snapshot.
+2. **5b. Cache and refresh.** Verify cache recovery, source and define invalidation, dependency impact, and debounced refresh with a conservative full-scan fallback.
+3. **5c. Export.** Verify deterministic, scoped JSON, Mermaid, DOT and CSV with evidence and escaping.
+4. **5d. Performance and P1 gates.** Measure scan and canvas work in the project, verify Edit Mode workflows and runtime isolation, and document actual results, usage and limitations.
