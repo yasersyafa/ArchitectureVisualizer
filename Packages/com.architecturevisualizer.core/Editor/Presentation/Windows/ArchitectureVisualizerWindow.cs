@@ -84,7 +84,10 @@ namespace ArchitectureVisualizer.Editor.Windows
             _canvas.SelectionChanged += (node, edge) =>
             {
                 _queryPanel.Select(node);
-                _inspector.Show(_projection, node, edge, _snapshot, _query.View, CanDrillGroup(node));
+                if (_canvas.SelectedNodeCount > 1)
+                    _inspector.ShowSelection(_canvas.SelectedNodeCount);
+                else
+                    _inspector.Show(_projection, node, edge, _snapshot, _query.View, CanDrillGroup(node));
             };
             _canvas.NodeActivated += node =>
             {

@@ -51,7 +51,7 @@ public sealed partial class GraphWorkflowTests
             var before = positions[from.Id];
             var click = Screen(canvas, before + new Vector2(92, 21));
             SendPointer<PointerDownEvent>(canvas, EventType.MouseDown, click, 0);
-            Assert.That(Field<GraphNode>(canvas, "_selectedNode")?.Id, Is.EqualTo(from.Id));
+            Assert.That(Field<HashSet<string>>(canvas, "_selectedIds"), Is.EquivalentTo(new[] { from.Id }));
             SendPointer<PointerMoveEvent>(canvas, EventType.MouseDrag, click + new Vector2(15, 12), 0);
             SendPointer<PointerUpEvent>(canvas, EventType.MouseUp, click + new Vector2(15, 12), 0);
             Assert.That(positions[from.Id], Is.Not.EqualTo(before), "Dragging should move the selected node.");
@@ -132,11 +132,12 @@ public sealed partial class GraphWorkflowTests
         element.SendEvent(evt);
     }
 
-    private static void SendPointer<T>(VisualElement element, EventType type, Vector2 position, int button)
+    private static void SendPointer<T>(VisualElement element, EventType type, Vector2 position, int button,
+        EventModifiers modifiers = 0)
         where T : PointerEventBase<T>, new()
     {
         using var evt = PointerEventBase<T>.GetPooled(new Event
-            { type = type, mousePosition = position, button = button, clickCount = 1 });
+            { type = type, mousePosition = position, button = button, clickCount = 1, modifiers = modifiers });
         evt.target = element;
         element.SendEvent(evt);
     }

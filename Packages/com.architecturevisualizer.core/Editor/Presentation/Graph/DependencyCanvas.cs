@@ -17,32 +17,41 @@ namespace ArchitectureVisualizer.Editor.Graph
         private static readonly Vector2 HalfNode = new(NodeWidth / 2, NodeHeight / 2);
 
         private readonly VisualElement _nodeLayer = new() { pickingMode = PickingMode.Ignore };
+        private readonly VisualElement _marquee = new() { pickingMode = PickingMode.Ignore };
         private readonly Dictionary<string, Vector2> _positions = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Label> _labels = new(StringComparer.Ordinal);
         private readonly HashSet<(string, string)> _edges = new();
         private GraphProjection _graph;
-        private GraphNode _selectedNode;
+        private readonly HashSet<string> _selectedIds = new(StringComparer.Ordinal);
         private GraphEdge _selectedEdge;
         private Vector2 _pan;
         private float _zoom = 1;
         private bool _pendingFit;
         private int _pointerId = -1;
-        private string _dragNode;
+        private bool _dragSelection;
+        private bool _boxSelecting;
+        private bool _addToSelection;
+        private Vector2 _boxStart;
         private Vector2 _previousPointer;
 
         public event Action<GraphNode, GraphEdge> SelectionChanged;
         public event Action<GraphNode> NodeActivated;
         public double LastEdgePaintMilliseconds { get; private set; } = -1;
+        public int SelectedNodeCount => _selectedIds.Count;
 
         public DependencyCanvas()
         {
             name = "av-graph";
+            tooltip = "Shift-drag to box select. Control-click or Command-click to add or remove nodes.";
             AddToClassList("av-graph");
             _nodeLayer.style.position = Position.Absolute;
             _nodeLayer.style.left = 0;
             _nodeLayer.style.top = 0;
             _nodeLayer.style.transformOrigin = new TransformOrigin(0, 0, 0);
             Add(_nodeLayer);
+            _marquee.AddToClassList("av-marquee");
+            _marquee.style.display = DisplayStyle.None;
+            Add(_marquee);
             generateVisualContent += DrawEdges;
             RegisterCallback<GeometryChangedEvent>(_ =>
             {
@@ -61,7 +70,6 @@ namespace ArchitectureVisualizer.Editor.Graph
             if (_pointerId != -1)
                 this.ReleasePointer(_pointerId);
             ClearDrag();
-            var selectedId = _selectedNode?.Id;
             var previousEdge = _selectedEdge;
             _graph = graph;
             _positions.Clear();
@@ -83,23 +91,32 @@ namespace ArchitectureVisualizer.Editor.Graph
                 MoveNode(node.Id, new Vector2(layout[node.Id].X, layout[node.Id].Y));
             }
 
-            var nextNode = graph.Nodes.FirstOrDefault(node => node.Id == selectedId);
             var nextEdge = previousEdge == null ? null : graph.Edges.FirstOrDefault(edge =>
                 edge.SourceId == previousEdge.SourceId && edge.TargetId == previousEdge.TargetId);
-            Select(nextNode, nextEdge);
+            SetSelection(graph.Nodes.Where(node => _selectedIds.Contains(node.Id)), nextEdge);
             Fit();
         }
 
         public void Select(GraphNode node, GraphEdge edge)
         {
-            if (_selectedNode != null && _labels.TryGetValue(_selectedNode.Id, out var previous))
-                previous.RemoveFromClassList("av-node-selected");
-            _selectedNode = node;
+            SetSelection(node == null ? Array.Empty<GraphNode>() : new[] { node }, edge);
+        }
+
+        private void SetSelection(IEnumerable<GraphNode> nodes, GraphEdge edge = null)
+        {
+            var selected = nodes.ToArray();
+            foreach (var id in _selectedIds)
+                if (_labels.TryGetValue(id, out var previous))
+                    previous.RemoveFromClassList("av-node-selected");
+            _selectedIds.Clear();
             _selectedEdge = edge;
-            if (node != null)
+            foreach (var node in selected)
+            {
+                _selectedIds.Add(node.Id);
                 _labels[node.Id].AddToClassList("av-node-selected");
+            }
             MarkDirtyRepaint();
-            SelectionChanged?.Invoke(node, edge);
+            SelectionChanged?.Invoke(selected.Length == 1 ? selected[0] : null, edge);
         }
 
         public void Fit()
@@ -155,23 +172,39 @@ namespace ArchitectureVisualizer.Editor.Graph
             if (_graph == null || _pointerId != -1 || evt.button > 2)
                 return;
             _previousPointer = this.WorldToLocal((Vector2)evt.position);
-            if (evt.button == 0)
+            var additive = evt.ctrlKey || evt.commandKey;
+            if (evt.button == 0 && evt.shiftKey)
+            {
+                _boxSelecting = true;
+                _addToSelection = additive;
+                _boxStart = _previousPointer;
+                ShowMarquee(_previousPointer);
+            }
+            else if (evt.button == 0)
             {
                 var world = (_previousPointer - _pan) / _zoom;
                 var node = _graph.Nodes.Reverse().FirstOrDefault(item =>
                     new Rect(_positions[item.Id], HalfNode * 2).Contains(world));
                 if (node != null)
                 {
-                    Select(node, null);
-                    if (evt.clickCount > 1)
+                    if (additive)
+                    {
+                        var wasSelected = _selectedIds.Contains(node.Id);
+                        SetSelection(_graph.Nodes.Where(item => item.Id == node.Id ? !wasSelected : _selectedIds.Contains(item.Id)));
+                    }
+                    else if (!_selectedIds.Contains(node.Id))
+                    {
+                        Select(node, null);
+                    }
+                    if (!additive && evt.clickCount > 1)
                     {
                         NodeActivated?.Invoke(node);
                         evt.StopPropagation();
                         return;
                     }
-                    _dragNode = node.Id;
+                    _dragSelection = _selectedIds.Contains(node.Id);
                 }
-                else
+                else if (!additive)
                 {
                     Select(null, FindEdge(_previousPointer));
                 }
@@ -189,14 +222,19 @@ namespace ArchitectureVisualizer.Editor.Graph
             var local = this.WorldToLocal((Vector2)evt.position);
             var delta = local - _previousPointer;
             _previousPointer = local;
-            if (_dragNode == null)
+            if (_boxSelecting)
+            {
+                ShowMarquee(local);
+            }
+            else if (!_dragSelection)
             {
                 _pan += delta;
                 UpdateViewport();
             }
             else
             {
-                MoveNode(_dragNode, _positions[_dragNode] + delta / _zoom);
+                foreach (var id in _selectedIds)
+                    MoveNode(id, _positions[id] + delta / _zoom);
                 MarkDirtyRepaint();
             }
             evt.StopPropagation();
@@ -206,6 +244,8 @@ namespace ArchitectureVisualizer.Editor.Graph
         {
             if (evt.pointerId != _pointerId)
                 return;
+            if (_boxSelecting)
+                CompleteMarquee(this.WorldToLocal((Vector2)evt.position));
             this.ReleasePointer(_pointerId);
             ClearDrag();
             evt.StopPropagation();
@@ -214,7 +254,31 @@ namespace ArchitectureVisualizer.Editor.Graph
         private void ClearDrag()
         {
             _pointerId = -1;
-            _dragNode = null;
+            _dragSelection = false;
+            _boxSelecting = false;
+            _marquee.style.display = DisplayStyle.None;
+        }
+
+        private Rect MarqueeBounds(Vector2 point) => Rect.MinMaxRect(Mathf.Min(_boxStart.x, point.x),
+            Mathf.Min(_boxStart.y, point.y), Mathf.Max(_boxStart.x, point.x), Mathf.Max(_boxStart.y, point.y));
+
+        private void ShowMarquee(Vector2 point)
+        {
+            var bounds = MarqueeBounds(point);
+            _marquee.style.display = DisplayStyle.Flex;
+            _marquee.style.left = bounds.x;
+            _marquee.style.top = bounds.y;
+            _marquee.style.width = bounds.width;
+            _marquee.style.height = bounds.height;
+        }
+
+        private void CompleteMarquee(Vector2 point)
+        {
+            var bounds = MarqueeBounds(point);
+            if (bounds.width < 2 || bounds.height < 2)
+                return;
+            SetSelection(_graph.Nodes.Where(node => (_addToSelection && _selectedIds.Contains(node.Id)) ||
+                bounds.Overlaps(new Rect(_positions[node.Id] * _zoom + _pan, HalfNode * (2 * _zoom)))));
         }
 
         private GraphEdge FindEdge(Vector2 point)
@@ -285,8 +349,8 @@ namespace ArchitectureVisualizer.Editor.Graph
                     continue;
 
                 var selected = edge == _selectedEdge;
-                var outgoing = edge.SourceId == _selectedNode?.Id;
-                var incoming = edge.TargetId == _selectedNode?.Id;
+                var outgoing = _selectedIds.Contains(edge.SourceId);
+                var incoming = _selectedIds.Contains(edge.TargetId);
                 painter.strokeColor = selected || outgoing ? new Color(0.88f, 0.55f, 0.18f)
                     : incoming ? new Color(0.24f, 0.61f, 0.92f)
                     : EditorGUIUtility.isProSkin ? new Color(0.65f, 0.68f, 0.72f) : new Color(0.30f, 0.35f, 0.44f);

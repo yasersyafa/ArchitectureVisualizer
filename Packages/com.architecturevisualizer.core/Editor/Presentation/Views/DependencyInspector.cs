@@ -99,6 +99,12 @@ namespace ArchitectureVisualizer.Editor.Views
             }
         }
 
+        public void ShowSelection(int count)
+        {
+            contentContainer.Clear();
+            Heading($"{count} nodes selected");
+        }
+
         private void AddMembers(GraphNode node, GraphViewKind view, bool canDrill)
         {
             if (canDrill)

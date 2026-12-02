@@ -43,6 +43,13 @@
     background-color: rgba(105, 112, 123, 0.13);
 }
 
+.av-marquee {
+    position: absolute;
+    border-width: 1px;
+    border-color: rgb(88, 156, 232);
+    background-color: rgba(88, 156, 232, 0.18);
+}
+
 .av-legend {
     position: absolute;
     left: 8px;
