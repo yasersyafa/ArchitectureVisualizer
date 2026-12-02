@@ -15,7 +15,7 @@ using UnityEngine.UIElements;
 public sealed partial class GraphWorkflowTests
 {
     private const string ReadmeEditor = "Assets/TutorialInfo/Scripts/Editor/ReadmeEditor.cs";
-    private static bool _interceptSource;
+    private static string _sourceToIntercept;
     private static int _openedLine;
     private static int _openedColumn;
 
@@ -62,11 +62,11 @@ public sealed partial class GraphWorkflowTests
             var source = inspector.Query<Button>("av-source").ToList().First(button =>
                 button.userData is SourceLocation location && location.AssetPath == ReadmeEditor && location.Line == 9);
             Assert.That(AssetDatabase.LoadAssetAtPath<MonoScript>(ReadmeEditor), Is.Not.Null);
-            _interceptSource = true;
+            _sourceToIntercept = ReadmeEditor;
             Submit(source);
             Assert.That(_openedLine, Is.EqualTo(9), "The evidence button should navigate to its source line.");
             Assert.That(_openedColumn, Is.EqualTo(((SourceLocation)source.userData).Column));
-            _interceptSource = false;
+            _sourceToIntercept = null;
 
             var pan = Field<Vector2>(canvas, "_pan");
             SendPointer<PointerDownEvent>(canvas, EventType.MouseDown, click, 2);
@@ -96,7 +96,7 @@ public sealed partial class GraphWorkflowTests
         }
         finally
         {
-            _interceptSource = false;
+            _sourceToIntercept = null;
             _openedLine = 0;
             _openedColumn = 0;
             window.Close();
@@ -110,7 +110,7 @@ public sealed partial class GraphWorkflowTests
     private static bool DetectOpen(int assetId, int line, int column)
 #endif
     {
-        if (!_interceptSource || AssetDatabase.GetAssetPath(assetId) != ReadmeEditor)
+        if (_sourceToIntercept == null || AssetDatabase.GetAssetPath(assetId) != _sourceToIntercept)
             return false;
         _openedLine = line;
         _openedColumn = column;

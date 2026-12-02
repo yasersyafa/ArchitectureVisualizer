@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,8 +9,11 @@ using ArchitectureVisualizer.Analysis.Pipeline;
 using ArchitectureVisualizer.Core.Enums;
 using ArchitectureVisualizer.Core.Graph;
 using ArchitectureVisualizer.Core.Models;
+using ArchitectureVisualizer.Diagnostics.Rules;
+using ArchitectureVisualizer.Diagnostics.Services;
 using ArchitectureVisualizer.Editor.Graph;
 using ArchitectureVisualizer.Editor.Views;
+using ArchitectureVisualizer.Infrastructure.Settings;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -32,6 +36,10 @@ namespace ArchitectureVisualizer.Editor.Windows
         private CancellationTokenSource _scanCancellation;
         private DependencyCanvas _canvas;
         private DependencyInspector _inspector;
+        private DiagnosticsPanel _diagnostics;
+        private Button _diagnosticsButton;
+        private ProjectRuleSettings _ruleSettings;
+        private bool _showDiagnostics;
         private GraphQueryPanel _queryPanel;
         private EnumField _viewMenu;
         private Button _scanButton;
@@ -63,6 +71,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             _canvas = new DependencyCanvas();
             _queryPanel = new GraphQueryPanel(_query, RefreshProjection, GoBack, node => _canvas.Select(node, null));
             _inspector = new DependencyInspector(edge => _canvas.Select(null, edge), OpenSource, Drill, Focus);
+            _diagnostics = new DiagnosticsPanel(RefreshDiagnostics, ReloadRules, OpenSource);
             _canvas.SelectionChanged += (node, edge) =>
             {
                 _queryPanel.Select(node);
@@ -85,6 +94,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             graphPanel.Add(_canvas);
             content.Add(graphPanel);
             content.Add(_inspector);
+            content.Add(_diagnostics);
             _hintLabel = new Label("Scan Assets to build the dependency graph.") { pickingMode = PickingMode.Ignore };
             _hintLabel.AddToClassList("av-hint");
             graphPanel.Add(_hintLabel);
@@ -101,6 +111,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             root.Add(content);
             root.Add(status);
             _inspector.Show(null, null, null, null, _query.View, false);
+            SetInspectorMode();
             RefreshProjection();
         }
 
@@ -139,6 +150,13 @@ namespace ArchitectureVisualizer.Editor.Windows
             _layoutButton = new Button(ChangeLayout) { name = "av-layout", text = LayoutLabel() };
             _layoutButton.SetEnabled(false);
             toolbar.Add(_layoutButton);
+            _diagnosticsButton = new Button(() =>
+            {
+                _showDiagnostics = !_showDiagnostics;
+                SetInspectorMode();
+                RefreshDiagnostics();
+            }) { name = "av-show-diagnostics" };
+            toolbar.Add(_diagnosticsButton);
             var smoke = new Button(RunSmokeTest) { text = "Core smoke test" };
             smoke.AddToClassList("av-button");
             toolbar.Add(smoke);
@@ -199,6 +217,8 @@ namespace ArchitectureVisualizer.Editor.Windows
         {
             var showResultStatus = _scanCancellation == null || !ReferenceEquals(snapshot, _snapshot);
             var projection = GraphProjection.Create(snapshot, _query);
+            if (!ReferenceEquals(snapshot, _snapshot))
+                _ruleSettings = null;
             _snapshot = snapshot;
             _projection = projection;
             _queryPanel.Show(projection, _navigation.Count > 0);
@@ -209,6 +229,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             _hintLabel.style.display = hasNodes ? DisplayStyle.None : DisplayStyle.Flex;
             _legend.style.display = hasNodes && _query.View == GraphViewKind.Assembly ? DisplayStyle.Flex : DisplayStyle.None;
             _hintLabel.text = "No nodes match this scope and filters.";
+            RefreshDiagnostics();
             if (!showResultStatus)
                 return;
             if (_scanError != null)
@@ -219,6 +240,35 @@ namespace ArchitectureVisualizer.Editor.Windows
             var status = snapshot.IsPartial ? $"Partial scan · {snapshot.Diagnostics.Count} diagnostics" : "Scan ready";
             _statusLabel.text = $"{status} · {projection.Nodes.Count}/{projection.TotalNodeCount} nodes · " +
                 $"{projection.Edges.Count}/{projection.TotalEdgeCount} edges";
+        }
+
+        private void SetInspectorMode()
+        {
+            _diagnosticsButton.text = _showDiagnostics ? "Inspector" : "Diagnostics";
+            _inspector.style.display = _showDiagnostics ? DisplayStyle.None : DisplayStyle.Flex;
+            _diagnostics.style.display = _showDiagnostics ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        private void ReloadRules()
+        {
+            _ruleSettings = null;
+            RefreshDiagnostics();
+        }
+
+        private void RefreshDiagnostics()
+        {
+            if (!_showDiagnostics)
+                return;
+            if (_snapshot == null)
+            {
+                _diagnostics.Show(null, null, null, Array.Empty<RuleViolation>());
+                return;
+            }
+
+            _ruleSettings ??= ProjectRuleSettings.Load(Path.GetDirectoryName(Application.dataPath));
+            var report = GraphDiagnostics.Analyze(_snapshot, _projection, _query.View, _diagnostics.Scope,
+                _diagnostics.Threshold);
+            _diagnostics.Show(_snapshot, report, _ruleSettings, RuleEvaluator.Evaluate(_snapshot, report, _ruleSettings.Rules));
         }
 
         private void RefreshProjection()

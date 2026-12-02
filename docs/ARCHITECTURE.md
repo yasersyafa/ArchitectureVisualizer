@@ -69,6 +69,19 @@ edges carry separate declared and observed evidence. Search, filters and
 bounded directional traversal operate on the projection. Internal edges
 remain inspectable even when hidden on the canvas.
 
+## Diagnostics
+
+Layout and Diagnostics share the Core strongly connected component traversal.
+The Metrics assembly counts distinct incoming and outgoing neighbors. Diagnostics
+compares grouped cycles with their underlying type edges and evaluates
+assembly declarations independently. Findings use the current graph or
+whole-snapshot scope and keep their source locations.
+
+Infrastructure reads optional directed rules from ProjectSettings.
+Diagnostic scope and coupling threshold are window preferences. The worker
+adds Unity-specific relationship kinds after comparing resolved symbols with
+the referenced Unity Engine types.
+
 ## Coding Conventions
 
 - PascalCase for types, methods, and properties.

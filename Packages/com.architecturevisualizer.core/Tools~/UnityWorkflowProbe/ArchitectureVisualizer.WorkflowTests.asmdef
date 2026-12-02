@@ -2,6 +2,7 @@
   "name": "ArchitectureVisualizer.WorkflowTests",
   "references": [
     "ArchitectureVisualizer.Core",
+    "ArchitectureVisualizer.Diagnostics",
     "ArchitectureVisualizer.Editor"
   ],
   "includePlatforms": [

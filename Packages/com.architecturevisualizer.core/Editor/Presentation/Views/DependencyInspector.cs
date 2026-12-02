@@ -155,15 +155,7 @@ namespace ArchitectureVisualizer.Editor.Views
 
         private Button LocationButton(SourceLocation location)
         {
-            var button = new Button(() => _openSource(location))
-            {
-                name = "av-source",
-                text = location.ToString(),
-                tooltip = location.ToString(),
-                userData = location
-            };
-            button.AddToClassList("av-source");
-            return button;
+            return new SourceLocationButton(location, _openSource);
         }
 
         private void Heading(string text)

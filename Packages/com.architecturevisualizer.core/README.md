@@ -14,8 +14,6 @@ maintain scalable and loosely coupled codebases.
 
 - Interactive dependency graph
 - Source code dependency navigation
-- Circular dependency detection
-- Software architecture metrics
 - Stable Dependencies Principle analysis
 - Dependency Injection analysis
 - Event Driven Architecture analysis
@@ -58,11 +56,45 @@ Open **Tools > Architecture Visualizer > Open Window** and choose **Scan Assets*
 
 Open whole-scan diagnostics to see missing inputs or possible source-generator gaps when a result is partial.
 
+### Diagnostics
+
+Choose **Diagnostics** in the toolbar. **Visible graph** uses current scope and filters, including retained internal evidence. **Whole snapshot** measures project-owned types and also reports assembly declaration cycles in their own channel. Choose a cycle or rule finding to open its evidence.
+
+- **Ca** counts distinct other nodes depending on the node. **Ce** counts distinct other nodes it depends on. Instability is **Ce / (Ca + Ce)**, with **N/A** for a zero denominator.
+- Set **High coupling** to flag nodes whose Ca or Ce reaches that threshold. Zero disables the flags.
+- **Potentially isolated** indicates zero confirmed neighbors in the selected scope. **Aggregate-only cycle** indicates a cycle among grouped nodes without an underlying type cycle crossing those nodes.
+- Unity kinds in the dependency filter cover resolved component and object lookups, serialized fields, required components, MonoBehaviour and ScriptableObject relationships, and UnityEvent calls and method-group listeners. Runtime-only targets and serialized scene or prefab bindings are outside this static coverage.
+
+Project rules are opt-in. Add `ProjectSettings/ArchitectureVisualizerRules.json` and choose **Reload rules** to evaluate existing scan evidence.
+
+```json
+{
+  "rules": [
+    {
+      "id": "core-to-gameplay",
+      "enabled": true,
+      "effect": "deny",
+      "source": { "path": "Assets/Core" },
+      "target": { "namespacePrefix": "Game.Gameplay" }
+    },
+    {
+      "id": "core-approved-bridge",
+      "enabled": true,
+      "effect": "allow",
+      "source": { "path": "Assets/Core" },
+      "target": { "namespacePrefix": "Game.Gameplay.Bridge" }
+    }
+  ]
+}
+```
+
+Each selector can combine `path`, `namespacePrefix`, `assembly`, and `platform` (`editor` or `runtime`). Explicit allow exceptions take precedence. Where a target can belong to multiple source files, a violation must apply to every candidate. **Whole snapshot** rules evaluate confirmed captured evidence, including resolved metadata targets.
+
 ## Development Status
 
 - Version: 0.1.0
 - Status: Early Development
-- Current milestone: Architecture views
+- Current milestone: Diagnostics and Unity classifications
 
 ## Author
 
