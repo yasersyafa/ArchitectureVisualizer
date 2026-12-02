@@ -37,7 +37,13 @@ No mandatory third-party dependency injection framework.
 Roslyn semantic analysis combined with Unity
 CompilationPipeline APIs.
 
-Roslyn compatibility is pending technical validation.
+The standalone foundation probe under `Tools~/RoslynProbe` in the package
+uses public Microsoft.CodeAnalysis.CSharp 4.3.1 APIs. The fixture exercises
+named field types, cross-assembly aliases, conditional defines, unresolved
+types, and source locations. Unity ignores the probe directory during import.
+This establishes a candidate for an out-of-process analyzer. Unity-hosted
+Roslyn and the project scan integration still require validation. The package
+does not reference or load the compiler DLLs shipped inside the Editor.
 
 ## Presentation
 
