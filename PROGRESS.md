@@ -313,3 +313,15 @@ Physical mouse and visual theme checks on the pinned Editor remain **perlu cek d
 - Repeated the 6d full Unity test command with `av-m6-layout` log/result basenames. Exit 0, six passed, zero failed. `GraphRemembersPositionsByViewAndLayout` moved an actual scanned node and verified retention across search, separate layouts and views, close and reopen with a new scan, and reset to the computed layout. The preceding selection and workflow tests also passed.
 
 The next implementation criterion is **6f, minimap and P2 gate**. Pinned-version checks remain **perlu cek di Unity**.
+
+### 6f Minimap and P2 checkpoint
+
+`b01bac2f5746b805bf1f7b37d2a77aa1a8676d58` adds the minimap and its viewport outline, click-to-recenter interaction, configured-pattern inspector fixture, and usage documentation. Singleton inference excludes visible methods or getters that always construct a fresh instance through a direct return. The minimap samples large node sets and uses the same graph bounds and transform as the canvas.
+
+- Repeated the 6a `dotnet publish` and `dotnet build` commands. Both exited 0. GraphProbe reported zero warnings and errors.
+- `python3 "$p/Tools~/AnalyzerTests/verify_patterns.py" "$worker" "$framework" "$TMPDIR/av-m6-final-patterns.json"` and `dotnet "$TMPDIR/av-m6-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" --patterns < "$TMPDIR/av-m6-final-patterns.json"` exited 0. Three worker and three graph pattern groups passed, including the new negative method and getter factories.
+- `python3 "$p/Tools~/AnalyzerTests/verify.py" "$worker" "$framework" "$TMPDIR/av-m6-final-regression.json"` and `dotnet "$TMPDIR/av-m6-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" "$TMPDIR/av-m6-final-exports" < "$TMPDIR/av-m6-final-regression.json"` exited 0. Five worker regression groups and twelve graph groups passed.
+- `node "$TMPDIR/av-m5-export-parsers/check.mjs" "$TMPDIR/av-m6-final-exports"` exited 0. Mermaid and Graphviz parsed both scopes. A separate `python3` check using `json.loads` and `csv.DictReader` parsed both scopes and verified counts and the confidence column.
+- The 6d Unity command with `av-m6-p2-workflow` basenames exited 6 on a collection-assertion compile error in the new inspector test. With the assertion fixed, `av-m6-p2-workflow-verified` exited 8 with seven passing and one failing. Both new tests passed. The older architecture fixture's assertion matched an unrelated pattern type with the same short name `Consumer`. The fixture now matches the original type by qualified name for filtering and focus.
+
+Next verification is the full corrected Edit Mode run, the Editor smoke and reload probes, and inspection of a clean macOS player build. The pattern files and enabled settings are installed only in scratch as described in the README.
