@@ -195,3 +195,15 @@ The worktree was clean at `6ee71e1c52b2cbfec57dafc81942eb18be23900e`. The operat
 `3d80dd3d1cac45d08057fc3cf74ff6554b62237f` adds explicit Cancel and generation ownership. A canceled or superseded attempt cannot publish a result or re-enable the controls for a newer scan. The existing snapshot stays available and is marked stale after cancellation.
 
 `dotnet build Packages/com.architecturevisualizer.core/Tools~/GraphProbe/GraphProbe.csproj -c Release --artifacts-path "$TMPDIR/av-m5-graph-dotnet"` passed with zero warnings or errors. `dotnet "$TMPDIR/av-m5-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" < "$TMPDIR/av-m4-fixture.json"` passed all nine fixture groups, including explicit cancellation, last-snapshot preservation and rejection of a superseded generation. The live Editor workflow for 5a remains part of 5d. Next checked slice is **5b, cache and refresh**. No quota reset time was available at this checkpoint.
+
+### 5b cache and refresh checkpoint
+
+Timer `w1` resumed work after the operator-reported 04:41 WIB (UTC+07:00) Codex reset. HEAD was clean at `b905395a16dded7fb5e7f7163828add75d527360`. The lifecycle probe already satisfied the standalone 5a criterion.
+
+`b60f953affa8ab7c86541351528ef3f669a38ef0` caches assembly evidence atomically under `Library/ArchitectureVisualizer/Cache`. Current inputs, source and reference bytes, compiler options, context and upstream assembly keys determine reuse. If nested response inputs cannot be tracked, affected assemblies and reverse dependencies rescan. Project and compilation events coalesce behind the Editor's compilation/update gates. Live refresh remains part of 5d.
+
+- `dotnet publish Packages/com.architecturevisualizer.core/Tools~/Analyzer/ArchitectureVisualizer.Analyzer.csproj -c Release --artifacts-path "$TMPDIR/av-m5-dotnet" -o "$TMPDIR/av-m5-worker"` exited 0. The worker protocol is 4.
+- `python3 Packages/com.architecturevisualizer.core/Tools~/AnalyzerTests/verify.py "$TMPDIR/av-m5-worker/ArchitectureVisualizer.Analyzer" /usr/local/share/dotnet/shared/Microsoft.NETCore.App/8.0.18/System.Private.CoreLib.dll "$TMPDIR/av-m5-fixture.json"` exited 0. Five fixture groups passed, including cold and warm reuse, corrupted-cache recovery, define/content/context invalidation, dependency propagation and conservative bypass.
+- The same `dotnet build` and `GraphProbe.dll` check as 5a with stdin `$TMPDIR/av-m5-fixture.json` exited 0. Ten fixture groups passed, including refresh coalescing and blocking during compilation.
+
+Next implementation criterion is **5c, scoped and deterministic exports**.
