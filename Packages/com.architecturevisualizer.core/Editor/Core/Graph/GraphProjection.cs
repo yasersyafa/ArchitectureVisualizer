@@ -51,6 +51,7 @@ namespace ArchitectureVisualizer.Core.Graph
         public string TargetId { get; }
         public int RelationshipCount { get; }
         public int OccurrenceCount => Evidence.Count;
+        public int InferredOccurrenceCount { get; }
         public IReadOnlyList<GraphEvidence> Evidence { get; }
         public IReadOnlyList<string> DeclaredReferences { get; }
         public bool HasObservedUsage { get; }
@@ -62,6 +63,7 @@ namespace ArchitectureVisualizer.Core.Graph
             SourceId = source;
             TargetId = target;
             RelationshipCount = evidence.Select(item => item.Relationship).Distinct().Count();
+            InferredOccurrenceCount = evidence.Count(item => item.Relationship.IsInferred);
             Evidence = evidence.AsReadOnly();
             DeclaredReferences = Array.AsReadOnly(declarations.OrderBy(value => value, StringComparer.Ordinal).ToArray());
             HasObservedUsage = hasObservedUsage;

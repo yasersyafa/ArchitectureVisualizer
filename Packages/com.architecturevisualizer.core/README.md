@@ -37,7 +37,7 @@ dotnet publish Packages/com.architecturevisualizer.core/Tools~/Analyzer/Architec
   -o Library/ArchitectureVisualizer/Analyzer
 ```
 
-Repeat this step after updating the analyzer or recreating `Library/`. Package restore runs during publishing. Scanning runs locally.
+Repeat this step after updating the analyzer or recreating `Library/`. Pattern support uses worker protocol 5. Package restore runs during publishing. Scanning runs locally.
 
 ## Usage
 
@@ -55,6 +55,19 @@ Open **Tools > Architecture Visualizer > Open Window** and choose **Scan Assets*
 **Show boundary dependencies** adds one hop from the current scope, including referenced package and compiled assembly metadata where available. Script and Folder views need a known source location to place a target. The Script inspector lists ambiguous target files for partial types. Class view can group those references by the type itself.
 
 Open whole-scan diagnostics to see missing inputs or possible source-generator gaps when a result is partial.
+
+### Optional pattern analysis
+
+Pattern analysis starts disabled. To enable Service Locator analysis, create `ProjectSettings/ArchitectureVisualizerPatterns.json` with the exact Roslyn documentation IDs for your API methods, then choose **Scan Assets** again.
+
+```json
+{
+  "ServiceLookups": ["M:MyGame.Services.Get``1"],
+  "ServiceRegistrations": ["M:MyGame.Services.Register``2"]
+}
+```
+
+The lookup type argument identifies the service contract. Registration uses the contract and implementation type arguments in that order. A resolved registration can imply a binding from the contract to the implementation. It does not establish which implementation a runtime lookup receives. **Confidence** filters confirmed, inferred and unresolved evidence. Inferred-only arrows are dashed, and inferred evidence is excluded from confirmed coupling, cycles and rule violations.
 
 ### Diagnostics
 

@@ -38,7 +38,7 @@ namespace ArchitectureVisualizer.Diagnostics.Rules
             var types = snapshot.Types.ToDictionary(type => type.Id, StringComparer.Ordinal);
             var assemblies = snapshot.Assemblies.ToDictionary(assembly => assembly.Id, StringComparer.Ordinal);
             var confirmed = report.Scope == DiagnosticsScope.WholeSnapshot
-                ? snapshot.Relationships.Where(relationship => relationship.IsResolved)
+                ? snapshot.Relationships.Where(relationship => relationship.IsConfirmed)
                     .SelectMany(relationship => relationship.Evidence.Select(site => (Relationship: relationship, Site: site)))
                 : report.ObservedEvidence.Select(item => (item.Relationship, Site: item.Occurrence));
             var results = new List<RuleViolation>();

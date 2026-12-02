@@ -86,7 +86,7 @@ public class A : Parent, I
         reference_copy.write_bytes(Path(core_library).read_bytes() + b"\0")
         independent["MetadataReferences"] = [str(reference_copy)]
         request = {
-            "SchemaVersion": 4,
+            "SchemaVersion": 5,
             "ProjectRoot": str(root),
             "ContextId": "Fixture | Editor",
             "Assemblies": [consumer, library, independent],
@@ -102,7 +102,7 @@ public class A : Parent, I
         assert snapshot["ReusedAssemblyCount"] == 0
         if snapshot_path is not None:
             Path(snapshot_path).write_text(json.dumps(snapshot), encoding="utf-8")
-        assert snapshot["SchemaVersion"] == 4 and snapshot["ContextId"] == request["ContextId"]
+        assert snapshot["SchemaVersion"] == 5 and snapshot["ContextId"] == request["ContextId"]
         assert len(snapshot["InputFingerprint"]) == 64
         identities = {record["MetadataName"]: record["Id"] for record in snapshot["_types"]}
         assert {"A", "Api.B", "Other.B", "Api.Parent+Inner`1"} <= identities.keys()

@@ -42,10 +42,10 @@ namespace ArchitectureVisualizer.Editor.Views
                         Text(declaration);
                 }
                 if (edge.OccurrenceCount > 0)
-                    Text($"Observed · {edge.RelationshipCount} relationships · {edge.OccurrenceCount} occurrences");
+                    Text($"Evidence · {edge.RelationshipCount} relationships · {edge.OccurrenceCount} occurrences");
                 foreach (var evidence in edge.Evidence)
                 {
-                    Text($"{evidence.Relationship.Kind} · {evidence.Occurrence.TargetSymbol}");
+                    Text($"{evidence.Relationship.Kind} · {evidence.Relationship.Confidence} · {evidence.Occurrence.TargetSymbol}");
                     Add(LocationButton(evidence.Occurrence.Source));
                 }
                 return;
@@ -142,7 +142,7 @@ namespace ArchitectureVisualizer.Editor.Views
                 var foldout = new Foldout { text = $"{title} ({group.Count()})", value = false };
                 foreach (var issue in group)
                 {
-                    var target = new Label(issue.Evidence.Occurrence.TargetSymbol);
+                    var target = new Label($"{issue.Evidence.Relationship.Kind} · {issue.Evidence.Occurrence.TargetSymbol}");
                     target.AddToClassList("av-detail");
                     foldout.Add(target);
                     foldout.Add(LocationButton(issue.Evidence.Occurrence.Source));

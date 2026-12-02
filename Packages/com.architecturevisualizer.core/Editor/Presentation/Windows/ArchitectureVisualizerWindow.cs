@@ -107,7 +107,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             _hintLabel = new Label("Scan Assets to build the dependency graph.") { pickingMode = PickingMode.Ignore };
             _hintLabel.AddToClassList("av-hint");
             graphPanel.Add(_hintLabel);
-            _legend = new Label("Solid · observed    Dashed · declared reference") { pickingMode = PickingMode.Ignore };
+            _legend = new Label("Solid · observed    Dashed · declared or inferred") { pickingMode = PickingMode.Ignore };
             _legend.AddToClassList("av-legend");
             _legend.style.display = DisplayStyle.None;
             graphPanel.Add(_legend);
@@ -295,7 +295,8 @@ namespace ArchitectureVisualizer.Editor.Windows
             _layoutButton.SetEnabled(hasNodes);
             _exportButton.SetEnabled(true);
             _hintLabel.style.display = hasNodes ? DisplayStyle.None : DisplayStyle.Flex;
-            _legend.style.display = hasNodes && _query.View == GraphViewKind.Assembly ? DisplayStyle.Flex : DisplayStyle.None;
+            _legend.style.display = hasNodes && (_query.View == GraphViewKind.Assembly ||
+                projection.Edges.Any(edge => edge.InferredOccurrenceCount > 0)) ? DisplayStyle.Flex : DisplayStyle.None;
             _hintLabel.text = "No nodes match this scope and filters.";
             RefreshDiagnostics();
             if (!showResultStatus)

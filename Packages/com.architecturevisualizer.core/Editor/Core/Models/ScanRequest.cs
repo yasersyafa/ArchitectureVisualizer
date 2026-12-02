@@ -8,7 +8,7 @@ namespace ArchitectureVisualizer.Core.Models
     [DataContract]
     public sealed class ScanRequest
     {
-        public const int CurrentSchemaVersion = 4;
+        public const int CurrentSchemaVersion = 5;
 
         [DataMember] public int SchemaVersion = CurrentSchemaVersion;
         [DataMember] public string ProjectRoot;

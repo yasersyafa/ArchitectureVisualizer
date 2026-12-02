@@ -291,7 +291,7 @@ namespace ArchitectureVisualizer.Editor.Graph
                     : incoming ? new Color(0.24f, 0.61f, 0.92f)
                     : EditorGUIUtility.isProSkin ? new Color(0.65f, 0.68f, 0.72f) : new Color(0.30f, 0.35f, 0.44f);
                 painter.lineWidth = selected || outgoing || incoming ? 2.6f : 1.5f;
-                var dashed = edge.DeclaredReferences.Count > 0 && edge.OccurrenceCount == 0;
+                var dashed = edge.OccurrenceCount == edge.InferredOccurrenceCount;
                 painter.BeginPath();
                 if (route.IsLoop)
                 {

@@ -43,6 +43,7 @@ namespace ArchitectureVisualizer.Infrastructure.Export
         [DataMember] public string Target;
         [DataMember] public int RelationshipCount;
         [DataMember] public int OccurrenceCount;
+        [DataMember] public int InferredOccurrenceCount;
         [DataMember] public string[] RelationshipIds;
         [DataMember] public string[] EvidenceIds;
         [DataMember] public string[] DeclaredReferences;
@@ -56,6 +57,7 @@ namespace ArchitectureVisualizer.Infrastructure.Export
         [DataMember] public string Target;
         [DataMember] public string UnresolvedTarget;
         [DataMember] public string Kind;
+        [DataMember] public string Confidence;
         [DataMember] public string[] EvidenceIds;
     }
 

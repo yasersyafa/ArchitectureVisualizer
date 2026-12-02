@@ -28,11 +28,13 @@ namespace ArchitectureVisualizer.Analyzer
         private readonly Dictionary<string, AssemblyName> _identities = new(StringComparer.Ordinal);
         private readonly Dictionary<string, (ImmutableArray<byte> Bytes, byte[] Hash)> _metadata = new(StringComparer.Ordinal);
         private readonly byte[] _context;
+        private readonly byte[] _patternFingerprint;
 
-        public CompilationBuilder(ScanRequest request, List<AnalysisDiagnostic> diagnostics)
+        public CompilationBuilder(ScanRequest request, List<AnalysisDiagnostic> diagnostics, byte[] patternFingerprint)
         {
             _request = request;
             _diagnostics = diagnostics;
+            _patternFingerprint = patternFingerprint;
             _inputs = request.Assemblies.ToDictionary(input => input.Name, StringComparer.Ordinal);
             using var requestBytes = new MemoryStream();
             ScanProtocol.Write(requestBytes, new ScanRequest
@@ -59,6 +61,7 @@ namespace ArchitectureVisualizer.Analyzer
             var input = _inputs[name];
             using var fingerprint = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             fingerprint.AppendData(_context);
+            fingerprint.AppendData(_patternFingerprint);
             fingerprint.AppendData(Encoding.UTF8.GetBytes(SemanticAnalyzer.Version));
             using (var inputBytes = new MemoryStream())
             {

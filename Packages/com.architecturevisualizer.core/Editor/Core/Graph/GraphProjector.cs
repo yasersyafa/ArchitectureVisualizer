@@ -176,7 +176,10 @@ namespace ArchitectureVisualizer.Core.Graph
                 {
                     if (!_files.TryGetValue(occurrence.SourceFileId, out var file))
                         continue;
-                    var source = GroupForSource(relationship.SourceTypeId, file);
+                    var source = relationship.Kind == DependencyKind.InferredServiceBinding &&
+                        _types.TryGetValue(relationship.SourceTypeId, out var contract)
+                        ? GroupForTarget(contract, contract.Declarations, out _)
+                        : GroupForSource(relationship.SourceTypeId, file);
                     if (source == null ||
                         (source.InScope && _fileScope != null && !_fileScope.Contains(file.Id)))
                         continue;
@@ -184,7 +187,7 @@ namespace ArchitectureVisualizer.Core.Graph
                     var evidence = new GraphEvidence(relationship, occurrence);
                     if (!relationship.IsResolved)
                     {
-                        if (includedKind && _query.Confidence != DependencyConfidence.Confirmed)
+                        if (includedKind && _query.Confidence is DependencyConfidence.All or DependencyConfidence.Unresolved)
                             _issues.Add(new ProjectionIssue(source.Id, ProjectionIssueKind.Unresolved,
                                 evidence, occurrence.Targets));
                         continue;
@@ -194,7 +197,9 @@ namespace ArchitectureVisualizer.Core.Graph
                     if (candidates.Count == 0 && targetType != null)
                         candidates = targetType.Declarations;
                     var target = GroupForTarget(targetType, candidates, out var ambiguous);
-                    var includeEvidence = includedKind && _query.Confidence != DependencyConfidence.Unresolved;
+                    var confidence = relationship.IsInferred ? DependencyConfidence.Inferred : DependencyConfidence.Confirmed;
+                    var includeEvidence = includedKind && (_query.Confidence == DependencyConfidence.All ||
+                        _query.Confidence == confidence);
                     if (target == null || (!target.InScope && !_query.ShowBoundary))
                     {
                         if (includeEvidence)
@@ -205,7 +210,7 @@ namespace ArchitectureVisualizer.Core.Graph
                     }
 
                     var edge = GetEdge(source.Id, target.Id);
-                    edge.Observed = true;
+                    edge.Observed |= relationship.IsConfirmed;
                     if (includeEvidence)
                         edge.Evidence.Add(evidence);
                 }
@@ -249,6 +254,8 @@ namespace ArchitectureVisualizer.Core.Graph
 
         private void AddDeclarations()
         {
+            if (_query.Confidence == DependencyConfidence.Inferred)
+                return;
             var names = _assemblies.Values.ToLookup(assembly => assembly.Name, StringComparer.Ordinal);
             var guids = _assemblies.Values.Where(assembly => !string.IsNullOrEmpty(assembly.DefinitionGuid))
                 .ToLookup(assembly => assembly.DefinitionGuid, StringComparer.OrdinalIgnoreCase);

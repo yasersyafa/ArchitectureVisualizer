@@ -14,7 +14,7 @@ namespace ArchitectureVisualizer.Analyzer
 {
     internal static class SemanticAnalyzer
     {
-        internal const string Version = "1.2.0";
+        internal const string Version = "1.3.0";
 
         public static AnalysisSnapshot Analyze(ScanRequest request)
         {
@@ -27,7 +27,9 @@ namespace ArchitectureVisualizer.Analyzer
             var boundaryCatalog = (request.BoundaryAssemblies ?? Array.Empty<AssemblyInput>())
                 .ToDictionary(assembly => assembly.Name, StringComparer.Ordinal);
             var relationships = new List<DependencyRelationship>();
-            var compiled = new CompilationBuilder(request, diagnostics).Build();
+            var settings = PatternSettings.Load(request.ProjectRoot, diagnostics);
+            var patterns = new PatternReferenceClassifier(settings);
+            var compiled = new CompilationBuilder(request, diagnostics, settings.Fingerprint).Build();
             var cache = new AssemblyCache(request.ProjectRoot);
             var reused = 0;
             foreach (var item in compiled)
@@ -35,7 +37,7 @@ namespace ArchitectureVisualizer.Analyzer
                 var evidence = cache.Read(item);
                 if (evidence == null)
                 {
-                    evidence = AnalyzeAssembly(item);
+                    evidence = AnalyzeAssembly(item, patterns);
                     cache.Write(item, evidence);
                 }
                 else
@@ -86,7 +88,7 @@ namespace ArchitectureVisualizer.Analyzer
                 types.Values.OrderBy(type => type.Id, StringComparer.Ordinal), assemblies, relationships, diagnostics, reused);
         }
 
-        private static AssemblyEvidence AnalyzeAssembly(AssemblyCompilation item)
+        private static AssemblyEvidence AnalyzeAssembly(AssemblyCompilation item, PatternReferenceClassifier patterns)
         {
             var compilation = item.Compilation;
             var unity = new UnityReferenceClassifier(compilation);
@@ -121,6 +123,8 @@ namespace ArchitectureVisualizer.Analyzer
                     {
                         RecordRelationship(model, source, use, relationships, boundaryTypes, boundaryIdentities);
                         foreach (var classified in unity.Classify(model, node, use))
+                            RecordRelationship(model, source, classified, relationships, boundaryTypes, boundaryIdentities);
+                        foreach (var classified in patterns.Classify(model, node))
                             RecordRelationship(model, source, classified, relationships, boundaryTypes, boundaryIdentities);
                     }
                 }
@@ -159,7 +163,7 @@ namespace ArchitectureVisualizer.Analyzer
                 return;
 
             var target = targetType is INamedTypeSymbol named && named.TypeKind != TypeKind.Error ? named : null;
-            var sourceId = TypeId(owner);
+            var sourceId = TypeId(use.SourceType ?? owner);
             var targetId = target == null ? null : TypeId(target);
             var unresolved = target == null ? use.Syntax.ToString() : null;
             var key = new RelationshipKey(sourceId, targetId, unresolved, use.Kind);
@@ -176,22 +180,26 @@ namespace ArchitectureVisualizer.Analyzer
 
             var targetSymbol = use.Symbol is ITypeSymbol ? target : use.Symbol;
             targetSymbol = targetSymbol?.OriginalDefinition;
-            if (target != null && !boundaryTypes.ContainsKey(targetId))
-            {
-                var declarations = Locations(target.OriginalDefinition);
-                if (!declarations.Any(location => IsAsset(location.AssetPath)))
-                {
-                    var assemblyId = target.ContainingAssembly.Identity.ToString();
-                    boundaryIdentities.TryAdd(assemblyId, target.ContainingAssembly.Name);
-                    boundaryTypes.Add(targetId, new TypeRecord(targetId, assemblyId, MetadataName(target),
-                        NamespaceName(target), ToNodeKind(target.TypeKind), declarations, isBoundary: true));
-                }
-            }
+            RecordBoundary(target, targetId);
+            RecordBoundary(use.SourceType, sourceId);
             var sourceName = model.GetEnclosingSymbol(span.Start)?.ToDisplayString() ?? owner.ToDisplayString();
             evidence.Add(site, new DependencyEvidence(
                 string.IsNullOrEmpty(source.AssetGuid) ? source.AssetPath : source.AssetGuid,
                 sourceName, targetSymbol?.ToDisplayString() ?? unresolved, LocationOf(use.Syntax.GetLocation()),
                 target != null ? Locations(targetSymbol ?? target) : Array.Empty<SourceLocation>()));
+
+            void RecordBoundary(INamedTypeSymbol symbol, string id)
+            {
+                if (symbol == null || boundaryTypes.ContainsKey(id))
+                    return;
+                var declarations = Locations(symbol.OriginalDefinition);
+                if (declarations.Any(location => IsAsset(location.AssetPath)))
+                    return;
+                var assemblyId = symbol.ContainingAssembly.Identity.ToString();
+                boundaryIdentities.TryAdd(assemblyId, symbol.ContainingAssembly.Name);
+                boundaryTypes.Add(id, new TypeRecord(id, assemblyId, MetadataName(symbol),
+                    NamespaceName(symbol), ToNodeKind(symbol.TypeKind), declarations, isBoundary: true));
+            }
         }
 
         private static bool TryGetUse(SemanticModel model, SyntaxNode node, out ReferenceUse use)
@@ -359,5 +367,6 @@ namespace ArchitectureVisualizer.Analyzer
         private readonly record struct RelationshipKey(string Source, string Target, string Unresolved, DependencyKind Kind);
     }
 
-    internal readonly record struct ReferenceUse(SyntaxNode Syntax, ISymbol Symbol, DependencyKind Kind);
+    internal readonly record struct ReferenceUse(SyntaxNode Syntax, ISymbol Symbol, DependencyKind Kind,
+        INamedTypeSymbol SourceType = null);
 }

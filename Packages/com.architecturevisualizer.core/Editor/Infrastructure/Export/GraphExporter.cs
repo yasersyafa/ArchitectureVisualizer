@@ -116,6 +116,7 @@ namespace ArchitectureVisualizer.Infrastructure.Export
                     Target = relation.TargetTypeId != null ? Id("t", relation.TargetTypeId) : null,
                     UnresolvedTarget = SafeText(relation.UnresolvedTarget),
                     Kind = relation.Kind.ToString(),
+                    Confidence = relation.Confidence,
                     EvidenceIds = Sorted(group.Select(use => EvidenceId(relation, use.Site)))
                 });
             }
@@ -141,6 +142,7 @@ namespace ArchitectureVisualizer.Infrastructure.Export
                 {
                     Source = Id("n", edge.SourceId), Target = Id("n", edge.TargetId),
                     RelationshipCount = edge.RelationshipCount, OccurrenceCount = edge.OccurrenceCount,
+                    InferredOccurrenceCount = edge.InferredOccurrenceCount,
                     RelationshipIds = Sorted(edge.Evidence.Select(item => RelationId(item.Relationship))),
                     EvidenceIds = Sorted(edge.Evidence.Select(item => EvidenceId(item.Relationship, item.Occurrence))),
                     DeclaredReferences = Sorted(edge.DeclaredReferences.Select(SafeText))
@@ -238,7 +240,10 @@ namespace ArchitectureVisualizer.Infrastructure.Export
                     : $"  \"{node.Id}\" [label=\"{Dot(node.Label)}\"];");
             foreach (var edge in doc.Edges)
             {
-                var label = $"{Number(edge.OccurrenceCount)} observed, {Number(edge.DeclaredReferences.Length)} declared";
+                var label = $"{Number(edge.OccurrenceCount - edge.InferredOccurrenceCount)} observed, " +
+                    $"{Number(edge.DeclaredReferences.Length)} declared";
+                if (edge.InferredOccurrenceCount > 0)
+                    label += $", {Number(edge.InferredOccurrenceCount)} inferred";
                 output.WriteLine(mermaid
                     ? $"  {edge.Source} -->|{label}| {edge.Target}"
                     : $"  \"{edge.Source}\" -> \"{edge.Target}\" [label=\"{label}\"];");
@@ -268,10 +273,10 @@ namespace ArchitectureVisualizer.Infrastructure.Export
         private static void WriteCsv(TextWriter output, ExportDocument doc, bool whole)
         {
             var evidence = doc.Evidence.ToDictionary(site => site.Id, StringComparer.Ordinal);
-            var kinds = doc.Relationships.SelectMany(relation => relation.EvidenceIds.Select(id => (Id: id, relation.Kind)))
-                .ToDictionary(item => item.Id, item => item.Kind, StringComparer.Ordinal);
+            var relationships = doc.Relationships.SelectMany(relation => relation.EvidenceIds.Select(id => (Id: id, Relation: relation)))
+                .ToDictionary(item => item.Id, item => item.Relation, StringComparer.Ordinal);
             CsvRow(output, new[] { "scope", "view", "completeness", "nodes", "edges", "record", "source", "target",
-                "kind", "assetPath", "line", "column", "evidenceId" });
+                "kind", "assetPath", "line", "column", "evidenceId", "confidence" });
             Row("summary");
             if (whole)
             {
@@ -280,7 +285,7 @@ namespace ArchitectureVisualizer.Infrastructure.Export
                     foreach (var site in relation.EvidenceIds.Select(id => evidence[id]))
                         Row("evidence", typeLabels.GetValueOrDefault(relation.Source) ?? relation.Source,
                             relation.Target != null ? typeLabels.GetValueOrDefault(relation.Target) ?? relation.Target :
-                                relation.UnresolvedTarget, relation.Kind, site);
+                                relation.UnresolvedTarget, relation.Kind, site, relation.Confidence);
                 foreach (var assembly in doc.Assemblies)
                     foreach (var declaration in assembly.DeclaredReferences)
                         Row("declaration", assembly.Name, declaration, "DeclaredAssemblyReference");
@@ -291,23 +296,27 @@ namespace ArchitectureVisualizer.Infrastructure.Export
                 foreach (var edge in doc.Edges)
                 {
                     foreach (var site in edge.EvidenceIds.Select(id => evidence[id]))
-                        Row("evidence", nodeLabels[edge.Source], nodeLabels[edge.Target], kinds[site.Id], site);
+                    {
+                        var relation = relationships[site.Id];
+                        Row("evidence", nodeLabels[edge.Source], nodeLabels[edge.Target], relation.Kind, site, relation.Confidence);
+                    }
                     foreach (var declaration in edge.DeclaredReferences)
                         Row("declaration", nodeLabels[edge.Source], nodeLabels[edge.Target], declaration);
                 }
                 foreach (var issue in doc.Issues)
                 {
                     var site = evidence[issue.Evidence];
-                    Row("issue", nodeLabels[issue.Node], site.TargetSymbol, issue.Kind, site);
+                    Row("issue", nodeLabels[issue.Node], site.TargetSymbol, issue.Kind, site, relationships[site.Id].Confidence);
                 }
             }
 
-            void Row(string record, string source = null, string target = null, string kind = null, ExportEvidence site = null)
+            void Row(string record, string source = null, string target = null, string kind = null,
+                ExportEvidence site = null, string confidence = null)
             {
                 CsvRow(output, new[] { doc.Scope, doc.View, doc.IsPartial ? "partial" : "complete",
                     Number(doc.NodeCount), Number(doc.EdgeCount), record, source, target, kind, site?.Source?.Path,
                     site?.Source == null ? null : Number(site.Source.Line), site?.Source == null ? null : Number(site.Source.Column),
-                    site?.Id });
+                    site?.Id, confidence });
             }
         }
 

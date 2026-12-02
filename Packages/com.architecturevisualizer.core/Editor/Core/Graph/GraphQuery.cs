@@ -6,7 +6,7 @@ namespace ArchitectureVisualizer.Core.Graph
 {
     public enum GraphViewKind { Script, Class, Folder, Namespace, Assembly }
     public enum AssemblyVisibility { All, Editor, Runtime }
-    public enum DependencyConfidence { All, Confirmed, Unresolved }
+    public enum DependencyConfidence { All, Confirmed, Unresolved, Inferred }
     public enum TraversalDirection { Both, Incoming, Outgoing }
 
     public sealed class GraphQuery

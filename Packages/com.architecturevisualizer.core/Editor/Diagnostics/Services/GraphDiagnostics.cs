@@ -84,9 +84,9 @@ namespace ArchitectureVisualizer.Diagnostics.Services
             var whole = scope == DiagnosticsScope.WholeSnapshot;
             var graph = whole ? GraphProjection.Create(snapshot, GraphViewKind.Class) : visible;
             var level = whole ? GraphViewKind.Class : view;
-            var edges = AllEdges(graph).Where(edge => edge.Evidence.Any(item => item.Relationship.IsResolved)).ToArray();
+            var edges = AllEdges(graph).Where(edge => edge.Evidence.Any(item => item.Relationship.IsConfirmed)).ToArray();
             var directed = BuildGraph(graph, edges);
-            var observed = edges.SelectMany(edge => edge.Evidence).Where(item => item.Relationship.IsResolved)
+            var observed = edges.SelectMany(edge => edge.Evidence).Where(item => item.Relationship.IsConfirmed)
                 .GroupBy(item => item.Occurrence).Select(group => group.First()).ToArray();
             var cycles = FindCycles(graph, directed, edges, level, declarations: false).ToList();
             if (whole || view == GraphViewKind.Assembly)
@@ -143,7 +143,7 @@ namespace ArchitectureVisualizer.Diagnostics.Services
         private static bool HasUnderlyingCycleAcrossGroups(IEnumerable<GraphEdge> edges)
         {
             var sites = edges.SelectMany(edge => edge.Evidence.Select(item => (edge.IsInternal, item.Relationship)))
-                .Where(site => site.Relationship.IsResolved).ToArray();
+                .Where(site => site.Relationship.IsConfirmed).ToArray();
             var links = sites.Select(site => (Source: site.Relationship.SourceTypeId, Target: site.Relationship.TargetTypeId));
             var types = links.SelectMany(link => new[] { link.Source, link.Target });
             var graph = new DirectedGraph(types, links);

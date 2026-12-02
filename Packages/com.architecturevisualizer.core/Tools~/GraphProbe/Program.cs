@@ -4,6 +4,11 @@ using ArchitectureVisualizer.Core.Graph;
 using ArchitectureVisualizer.Core.Models;
 
 var snapshot = ScanProtocol.Read<AnalysisSnapshot>(Console.OpenStandardInput());
+if (args.FirstOrDefault() == "--patterns")
+{
+    PatternChecks.Run(snapshot);
+    return;
+}
 var scripts = GraphProjection.Create(snapshot, GraphViewKind.Script);
 var scriptEdge = scripts.Edges.Single(edge => edge.SourceId == "Assets/A.cs" && edge.TargetId == "Assets/B.cs");
 Require(scriptEdge.Evidence.Any(evidence => evidence.Relationship.Kind == DependencyKind.Invocation),
