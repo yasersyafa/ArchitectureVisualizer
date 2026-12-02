@@ -7,7 +7,7 @@
 - The embedded UPM package `Packages/com.architecturevisualizer.core` already supplies six Editor-only assemblies, an engine-independent Core boundary, and a UI Toolkit window with a Core smoke button. Keep that package layout and the existing menu at **Tools > Architecture Visualizer > Open Window**. The specs propose an Assets layout and an Architecture Explorer menu. The existing name and layout govern this implementation.
 - Core holds `NodeKind`. Its unused `UnityEngine` import conflicts with the declared no-engine boundary and warrants a compile check. The remaining Analysis, Metrics, Diagnostics, and Infrastructure folders are scaffolding. There is no semantic analyzer, graph implementation, asmref, custom compiler response file, or committed test assembly.
 - The project pins Unity `6000.3.19f1`, uses URP 17.3.0 and Input System 1.19.0, and declares the Unity Test Framework 1.6.0 and Pipeline 1.0.1. `SampleScene` is the configured scene. The only installed Editor found so far is `6000.6.8f1`. Use a scratch copy for checks to avoid project upgrades or generated files in the worktree. Target-version checks remain pending if the pinned Editor is unavailable.
-- Follow PRD §11 and TDD §13 in order. The current scope is Milestone 5.
+- Follow PRD §11 and TDD §13 in order. The current scope is Milestone 6.
 
 ## Ordered roadmap
 
@@ -249,3 +249,16 @@ The first four-test run also passed with `--timeout 360` and `av-m5-workflow` lo
 **Perlu cek di Unity.** Target version `6000.3.19f1` remains unavailable. Carry forward 1c, 2a, 2c, and the pinned checks for Milestones 3, 4 and 5. Interactive docking, theme checks, an actual external source-editor launch, and the native export save dialog remain manual checks. Automation exercised the source-open callback and local export writer. The next unfinished criterion in roadmap order is pinned 1c. Then rerun the later pinned gates in order. Milestone 6 is outside this implementation request.
 
 Last reported Codex reset was 04:41 WIB (UTC+07:00) on 2026-12-03. No next reset time was shown.
+
+## Milestone 6 execution order
+
+Started from clean HEAD `0fab45636d71a4698e8468c068497d998e0432db` on `hand/f4a96c9e2a5db/t3-a1`. PRD FR-14 and FR-15 specify four optional pattern analyzers and graph polish, including box selection. TDD §6 requires resolved, configurable APIs, explicit event roles and separate evidence for inference. TDD §8 specifies alternate layout and position retention by stable node ID. Existing canvas already handles pan, zoom, fit, single selection, node drag and two hierarchical orientations. Existing semantic snapshots already capture ordinary C# event, invocation and static references. Reuse these paths.
+
+1. **6a. Service Locator and pattern evidence.** Introduce opt-in project settings keyed by exact Roslyn method documentation IDs. Capture consumer-to-contract and registration-to-implementation evidence, label possible binding as inferred, and record unresolved implementations. Verify disabled defaults, resolved and unrelated same-name methods, unresolved type targets, confidence filters, export labels, and cache invalidation after editing settings. Inferred links must stay out of confirmed cycles, coupling and rules.
+2. **6b. Event Bus.** Use separately configured publish and subscribe APIs. Connect owners to the event type with explicit roles, preserve unresolved types, and verify no publisher-to-subscriber or delivery claim. Verify resolved, generic/dynamic and lookalike fixtures.
+3. **6c. Singleton and State Pattern.** Gate Singleton with its own opt-in and separate proven static access from inferred roles. Confirm State Pattern contracts and explicitly known transition targets. Record runtime-selected targets as unresolved. Test positive, ambiguous, unresolved and disabled cases independently.
+4. **6d. Box and multi-selection.** Add additive node selection and marquee selection while retaining pan, zoom, drag, single-node inspector and edge inspection. Verify actual canvas gestures, group movement and stable selection across projections on a scanned fixture.
+5. **6e. Alternate layout and saved positions.** Add a deterministic alternate layout alongside both existing hierarchical orientations. Persist user-moved positions by stable node ID when enabled, with reset and per-layout behavior, and validate deterministic positions, reopening and scope changes on the scanned graph.
+6. **6f. Minimap and P2 gate.** Show graph and viewport bounds and support recentering from the minimap. Verify live pan/zoom/fit interaction and the P2 feature set on the available Editor, run regression fixtures, validate Editor-only isolation, and document the features and limitations.
+
+Carry target Editor checks for 1c, 2a, 2c and later milestones forward as **perlu cek di Unity**. `unity editors --installed --format json` lists only `6000.6.8f1`. Use the available Editor and a scratch project for P2 integration.
