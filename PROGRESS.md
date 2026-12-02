@@ -7,7 +7,7 @@
 - The embedded UPM package `Packages/com.architecturevisualizer.core` already supplies six Editor-only assemblies, an engine-independent Core boundary, and a UI Toolkit window with a Core smoke button. Keep that package layout and the existing menu at **Tools > Architecture Visualizer > Open Window**. The specs propose an Assets layout and an Architecture Explorer menu. The existing name and layout govern this implementation.
 - Core holds `NodeKind`. Its unused `UnityEngine` import conflicts with the declared no-engine boundary and warrants a compile check. The remaining Analysis, Metrics, Diagnostics, and Infrastructure folders are scaffolding. There is no semantic analyzer, graph implementation, asmref, custom compiler response file, or committed test assembly.
 - The project pins Unity `6000.3.19f1`, uses URP 17.3.0 and Input System 1.19.0, and declares the Unity Test Framework 1.6.0 and Pipeline 1.0.1. `SampleScene` is the configured scene. The only installed Editor found so far is `6000.6.8f1`. Use a scratch copy for checks to avoid project upgrades or generated files in the worktree. Target-version checks remain pending if the pinned Editor is unavailable.
-- Follow PRD §11 and TDD §13 in order. This attempt implements Milestone 1. The canonical snapshot, real project scanning, and graph interactions enter at the Milestone 2 gate.
+- Follow PRD §11 and TDD §13 in order. The current scope is Milestone 2, approved by the operator under decision `d1`, option 2.
 
 ## Ordered roadmap
 
@@ -52,6 +52,16 @@ The .NET checks set `DOTNET_CLI_HOME="$TMPDIR/av-dotnet"`, `NUGET_PACKAGES="$TMP
 
 ## Resume
 
-The next unfinished criterion is **1c, perlu cek di Unity**. Archive the branch's `Assets`, `Packages`, and `ProjectSettings` to a fresh scratch project. Copy `Tools~/UnityProbe` from the embedded package into `Assets/ArchitectureVisualizerCompatibility` in the scratch project. When the pinned Editor is available, run the same `WindowProbe.Run` command with `--editor-version 6000.3.19f1`, then confirm visible docking and repaint in the Editor. Open the product shell from **Tools > Architecture Visualizer > Open Window**.
+Read this file, run `git status --short --branch` and `git log --format='%H %s'`, and compare the diff and local commits with the criteria above.
 
-Read this file, run `git status --short --branch` and `git log --format='%H %s'`, and compare the diff and local commits with the criteria above. Continue at the first unmet criterion. If Milestone 1 is verified, Milestone 2 starts with the Unity compilation context and semantic backend integration.
+### Operator decision d1, option 2
+
+The operator approved proceeding with Milestone 2 while **1c remains pending, perlu cek di Unity**. When `6000.3.19f1` is available, run `WindowProbe.Run` in a fresh scratch copy and verify visible docking and repaint using **Tools > Architecture Visualizer > Open Window**.
+
+### Milestone 2 execution order
+
+1. **2a. Compilation context and backend.** Capture the Editor compilation context on Unity's main thread. Send the project-owned sources and required compiler context to a local .NET 8 Roslyn worker. Verify fixture direction, compiler defines, source evidence, and explicit incomplete or unresolved results. Exercise the Unity capture and worker together against the scratch project's Assets.
+2. **2b. Canonical snapshot and projection.** Publish an immutable snapshot and derive Script then Class graphs from it. Verify partial type declarations and target ambiguity, directed edges, distinct relationships and occurrences, and deterministic layout on disconnected and cyclic fixtures.
+3. **2c. Editor vertical slice.** Wire Scan into the existing window and render the snapshot with a selectable Script and Class canvas. Verify pan, zoom, drag, fit, incoming/outgoing inspection, and source navigation. Keep pinned Editor verification pending where required.
+
+Resume from the first incomplete Milestone 2 slice.
