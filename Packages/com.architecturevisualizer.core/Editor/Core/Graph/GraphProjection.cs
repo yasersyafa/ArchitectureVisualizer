@@ -1,26 +1,35 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using ArchitectureVisualizer.Core.Models;
 
 namespace ArchitectureVisualizer.Core.Graph
 {
-    public enum GraphViewKind { Script, Class }
-
     public sealed class GraphNode
     {
         public string Id { get; }
         public string Label { get; }
         public string Detail { get; }
         public IReadOnlyList<SourceLocation> Locations { get; }
+        public string GroupPath { get; }
+        public bool IsBoundary { get; }
+        public IReadOnlyList<FileRecord> Files { get; }
+        public IReadOnlyList<TypeRecord> Types { get; }
+        public IReadOnlyList<string> UnresolvedDeclarations { get; }
 
-        internal GraphNode(string id, string label, string detail, IReadOnlyList<SourceLocation> locations)
+        internal GraphNode(string id, string label, string detail, IEnumerable<SourceLocation> locations,
+            string groupPath, bool isBoundary, IEnumerable<FileRecord> files, IEnumerable<TypeRecord> types,
+            IEnumerable<string> unresolvedDeclarations)
         {
             Id = id;
             Label = label;
             Detail = detail;
-            Locations = locations;
+            GroupPath = groupPath;
+            IsBoundary = isBoundary;
+            Locations = Array.AsReadOnly(locations.ToArray());
+            Files = Array.AsReadOnly(files.OrderBy(file => file.Path, StringComparer.Ordinal).ToArray());
+            Types = Array.AsReadOnly(types.OrderBy(type => type.Id, StringComparer.Ordinal).ToArray());
+            UnresolvedDeclarations = Array.AsReadOnly(unresolvedDeclarations.OrderBy(value => value, StringComparer.Ordinal).ToArray());
         }
     }
 
@@ -43,13 +52,19 @@ namespace ArchitectureVisualizer.Core.Graph
         public int RelationshipCount { get; }
         public int OccurrenceCount => Evidence.Count;
         public IReadOnlyList<GraphEvidence> Evidence { get; }
+        public IReadOnlyList<string> DeclaredReferences { get; }
+        public bool HasObservedUsage { get; }
+        public bool IsInternal => SourceId == TargetId;
 
-        internal GraphEdge(string source, string target, List<GraphEvidence> evidence)
+        internal GraphEdge(string source, string target, List<GraphEvidence> evidence, IEnumerable<string> declarations,
+            bool hasObservedUsage)
         {
             SourceId = source;
             TargetId = target;
             RelationshipCount = evidence.Select(item => item.Relationship).Distinct().Count();
             Evidence = evidence.AsReadOnly();
+            DeclaredReferences = Array.AsReadOnly(declarations.OrderBy(value => value, StringComparer.Ordinal).ToArray());
+            HasObservedUsage = hasObservedUsage;
         }
     }
 
@@ -77,85 +92,26 @@ namespace ArchitectureVisualizer.Core.Graph
         public IReadOnlyList<GraphNode> Nodes { get; }
         public IReadOnlyList<GraphEdge> Edges { get; }
         public IReadOnlyList<ProjectionIssue> Issues { get; }
+        public IReadOnlyList<GraphEdge> InternalEdges { get; }
+        public int TotalNodeCount { get; }
+        public int TotalEdgeCount { get; }
 
-        private GraphProjection(IEnumerable<GraphNode> nodes, IEnumerable<GraphEdge> edges, List<ProjectionIssue> issues)
+        internal GraphProjection(IEnumerable<GraphNode> nodes, IEnumerable<GraphEdge> edges,
+            IEnumerable<GraphEdge> internalEdges, IEnumerable<ProjectionIssue> issues, int totalNodes, int totalEdges)
         {
             Nodes = Array.AsReadOnly(nodes.OrderBy(node => node.Id, StringComparer.Ordinal).ToArray());
             Edges = Array.AsReadOnly(edges.OrderBy(edge => edge.SourceId, StringComparer.Ordinal)
                 .ThenBy(edge => edge.TargetId, StringComparer.Ordinal).ToArray());
-            Issues = issues.AsReadOnly();
+            InternalEdges = Array.AsReadOnly(internalEdges.OrderBy(edge => edge.SourceId, StringComparer.Ordinal).ToArray());
+            Issues = Array.AsReadOnly(issues.ToArray());
+            TotalNodeCount = totalNodes;
+            TotalEdgeCount = totalEdges;
         }
 
-        public static GraphProjection Create(AnalysisSnapshot snapshot, GraphViewKind view)
-        {
-            var scripts = view == GraphViewKind.Script;
-            var files = snapshot.Files.ToDictionary(file => file.Path, StringComparer.Ordinal);
-            var types = snapshot.Types.Where(type => !type.IsBoundary).ToDictionary(type => type.Id, StringComparer.Ordinal);
-            var edges = new Dictionary<(string Source, string Target), List<GraphEvidence>>();
-            var issues = new List<ProjectionIssue>();
-            foreach (var relationship in snapshot.Relationships)
-            {
-                foreach (var occurrence in relationship.Evidence)
-                {
-                    var source = scripts ? occurrence.SourceFileId : relationship.SourceTypeId;
-                    var evidence = new GraphEvidence(relationship, occurrence);
-                    var candidates = occurrence.Targets;
-                    if (!relationship.IsResolved)
-                    {
-                        issues.Add(new ProjectionIssue(source, ProjectionIssueKind.Unresolved, evidence, candidates));
-                        continue;
-                    }
+        public static GraphProjection Create(AnalysisSnapshot snapshot, GraphViewKind view) =>
+            Create(snapshot, new GraphQuery { View = view });
 
-                    types.TryGetValue(relationship.TargetTypeId, out var type);
-                    if (candidates.Count == 0 && type != null)
-                        candidates = type.Declarations;
-
-                    string target;
-                    if (scripts)
-                    {
-                        var targetPaths = candidates.Select(candidate => candidate.AssetPath)
-                            .Distinct(StringComparer.Ordinal).ToArray();
-                        if (targetPaths.Length > 1)
-                        {
-                            issues.Add(new ProjectionIssue(source, ProjectionIssueKind.AmbiguousTarget, evidence, candidates));
-                            continue;
-                        }
-
-                        target = targetPaths.Length == 1 && files.TryGetValue(targetPaths[0], out var file) ? file.Id : null;
-                    }
-                    else
-                    {
-                        target = type?.Id;
-                    }
-
-                    if (target == null)
-                    {
-                        issues.Add(new ProjectionIssue(source, ProjectionIssueKind.OutsideScope, evidence, candidates));
-                        continue;
-                    }
-
-                    // An intra-node reference remains available in the snapshot.
-                    if (source == target)
-                        continue;
-
-                    if (!edges.TryGetValue((source, target), out var occurrences))
-                    {
-                        occurrences = new List<GraphEvidence>();
-                        edges.Add((source, target), occurrences);
-                    }
-
-                    occurrences.Add(evidence);
-                }
-            }
-
-            var nodes = scripts
-                ? files.Values.Select(file => new GraphNode(file.Id, Path.GetFileName(file.Path), file.Path,
-                    Array.AsReadOnly(new[] { new SourceLocation(file.Path, 1, 1, 0, 0) })))
-                : types.Values.Select(type => new GraphNode(type.Id,
-                    type.MetadataName.Substring(type.Namespace.Length == 0 ? 0 : type.Namespace.Length + 1),
-                    $"{type.Kind} {type.MetadataName}\n{type.AssemblyId}", type.Declarations));
-            return new GraphProjection(nodes,
-                edges.Select(pair => new GraphEdge(pair.Key.Source, pair.Key.Target, pair.Value)), issues);
-        }
+        public static GraphProjection Create(AnalysisSnapshot snapshot, GraphQuery query) =>
+            new GraphProjector(snapshot, query).Project();
     }
 }
