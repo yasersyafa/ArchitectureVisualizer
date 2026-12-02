@@ -1,67 +1,86 @@
 .av-root {
     flex-grow: 1;
-    flex-direction: column;
 }
 
-.av-header {
+.av-toolbar {
+    flex-direction: row;
+    align-items: center;
     flex-shrink: 0;
-    padding-top: 16px;
-    padding-bottom: 16px;
-    padding-left: 20px;
-    padding-right: 20px;
-
+    padding: 6px;
     border-bottom-width: 1px;
     border-bottom-color: rgba(128, 128, 128, 0.3);
 }
 
-.av-title {
-    font-size: 20px;
-    -unity-font-style: bold;
-}
-
-.av-subtitle {
-    font-size: 11px;
-    margin-top: 4px;
-    opacity: 0.7;
+.av-toolbar > #av-view {
+    min-width: 94px;
+    margin-left: 4px;
+    margin-right: 4px;
 }
 
 .av-content {
     flex-grow: 1;
-    flex-direction: column;
-
-    align-items: center;
-    justify-content: center;
-
-    padding-top: 20px;
-    padding-bottom: 20px;
-    padding-left: 20px;
-    padding-right: 20px;
+    flex-direction: row;
+    min-height: 0;
 }
 
-.av-heading {
-    font-size: 22px;
+.av-graph {
+    flex-grow: 1;
+    overflow: hidden;
+    background-color: rgba(105, 112, 123, 0.13);
+}
+
+.av-hint {
+    position: absolute;
+    left: 18px;
+    top: 16px;
+}
+
+.av-node {
+    position: absolute;
+    border-width: 1px;
+    border-color: rgba(124, 133, 146, 0.85);
+    border-radius: 5px;
+    background-color: rgba(121, 128, 139, 0.32);
+    padding-left: 9px;
+    padding-right: 9px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
     -unity-font-style: bold;
-    margin-bottom: 8px;
 }
 
-.av-description {
-    font-size: 12px;
-    opacity: 0.7;
+.av-node-selected {
+    border-width: 2px;
+    border-color: rgb(218, 141, 38);
+}
+
+.av-inspector {
+    width: 280px;
+    flex-shrink: 0;
+    border-left-width: 1px;
+    border-left-color: rgba(128, 128, 128, 0.3);
+}
+
+.av-inspector .unity-scroll-view__content-container {
+    padding: 10px;
+}
+
+.av-inspector-title {
+    -unity-font-style: bold;
+    font-size: 14px;
     white-space: normal;
-    -unity-text-align: middle-center;
-    margin-bottom: 16px;
+    margin-bottom: 6px;
 }
 
-.av-button {
-    min-width: 150px;
-    height: 30px;
-    margin-bottom: 12px;
-}
-
-.av-result {
-    font-size: 11px;
+.av-detail {
     white-space: normal;
-    -unity-text-align: middle-center;
+    margin-top: 4px;
+}
+
+.av-source {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
 }
 
 .av-success {
@@ -74,17 +93,12 @@
 
 .av-status-bar {
     flex-shrink: 0;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-
-    height: 26px;
-
-    padding-left: 12px;
-    padding-right: 12px;
-
+    padding: 5px 10px;
     border-top-width: 1px;
     border-top-color: rgba(128, 128, 128, 0.3);
+}
 
+.av-status-bar > Label {
     font-size: 11px;
+    white-space: normal;
 }

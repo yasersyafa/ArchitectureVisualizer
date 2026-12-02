@@ -1,0 +1,14 @@
+{
+  "name": "ArchitectureVisualizer.WorkflowTests",
+  "references": [
+    "ArchitectureVisualizer.Core",
+    "ArchitectureVisualizer.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}
