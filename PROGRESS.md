@@ -262,3 +262,16 @@ Started from clean HEAD `0fab45636d71a4698e8468c068497d998e0432db` on `hand/f4a9
 6. **6f. Minimap and P2 gate.** Show graph and viewport bounds and support recentering from the minimap. Verify live pan/zoom/fit interaction and the P2 feature set on the available Editor, run regression fixtures, validate Editor-only isolation, and document the features and limitations.
 
 Carry target Editor checks for 1c, 2a, 2c and later milestones forward as **perlu cek di Unity**. `unity editors --installed --format json` lists only `6000.6.8f1`. Use the available Editor and a scratch project for P2 integration.
+
+### 6a Service Locator checkpoint
+
+`085aba4f04595e1a72aac42a2b5329f097bdcd73` adds the opt-in settings, resolved lookup and registration references, separate inferred contract bindings, and unresolved generic targets. Settings content participates in the worker cache key. The snapshot protocol is 5. The inspector, confidence filter and all four export formats identify inferred evidence. Confirmed metrics and rules exclude inference. The first fixture run used the wrong enum ordinals and failed, which was corrected in the fixture.
+
+The following commands exited 0. `$p` is `Packages/com.architecturevisualizer.core`. `$worker` is `$TMPDIR/av-m6-worker/ArchitectureVisualizer.Analyzer`. `$framework` is `/usr/local/share/dotnet/shared/Microsoft.NETCore.App/8.0.18/System.Private.CoreLib.dll`.
+
+- `dotnet publish "$p/Tools~/Analyzer/ArchitectureVisualizer.Analyzer.csproj" -c Release --artifacts-path "$TMPDIR/av-m6-dotnet" -o "$TMPDIR/av-m6-worker"` and `dotnet build "$p/Tools~/GraphProbe/GraphProbe.csproj" -c Release --artifacts-path "$TMPDIR/av-m6-graph-dotnet"`. GraphProbe compiled with zero warnings and errors.
+- `python3 "$p/Tools~/AnalyzerTests/verify_patterns.py" "$worker" "$framework" "$TMPDIR/av-m6-service-fixture.json"`. Passed opt-in defaults, resolved roles, unresolved generics, lookalike rejection, malformed settings, cold invalidation and warm reuse.
+- `dotnet "$TMPDIR/av-m6-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" --patterns < "$TMPDIR/av-m6-service-fixture.json"`. Passed inferred-only filtering, unresolved issues, confirmed metrics/rules and export labels.
+- `python3 "$p/Tools~/AnalyzerTests/verify.py" "$worker" "$framework" "$TMPDIR/av-m6-regression.json"` and `dotnet "$TMPDIR/av-m6-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" "$TMPDIR/av-m6-regression-exports" < "$TMPDIR/av-m6-regression.json"`. Passed five worker and eleven graph regression groups.
+
+Live pattern verification stays in 6f. The next implementation criterion is **6b, Event Bus**.
