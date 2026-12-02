@@ -81,7 +81,7 @@ public class A : Parent, I
 }
 """)], references=["Library"], defines=["FEATURE"], response_files=[str(response)])
         request = {
-            "SchemaVersion": 2,
+            "SchemaVersion": 3,
             "ProjectRoot": str(root),
             "ContextId": "Fixture | Editor",
             "Assemblies": [consumer, library],
@@ -96,7 +96,7 @@ public class A : Parent, I
         snapshot = run()
         if snapshot_path is not None:
             Path(snapshot_path).write_text(json.dumps(snapshot), encoding="utf-8")
-        assert snapshot["SchemaVersion"] == 2 and snapshot["ContextId"] == request["ContextId"]
+        assert snapshot["SchemaVersion"] == 3 and snapshot["ContextId"] == request["ContextId"]
         assert len(snapshot["InputFingerprint"]) == 64
         identities = {record["MetadataName"]: record["Id"] for record in snapshot["_types"]}
         assert {"A", "Api.B", "Other.B", "Api.Parent+Inner`1"} <= identities.keys()

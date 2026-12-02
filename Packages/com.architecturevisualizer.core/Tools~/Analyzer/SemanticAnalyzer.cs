@@ -12,7 +12,7 @@ namespace ArchitectureVisualizer.Analyzer
 {
     internal static class SemanticAnalyzer
     {
-        internal const string Version = "1.0.0";
+        internal const string Version = "1.1.0";
 
         public static AnalysisSnapshot Analyze(ScanRequest request)
         {
@@ -29,6 +29,7 @@ namespace ArchitectureVisualizer.Analyzer
             foreach (var item in builder.Build())
             {
                 var compilation = item.Compilation;
+                var unity = new UnityReferenceClassifier(compilation);
                 var assemblyId = compilation.Assembly.Identity.ToString();
                 assemblies.Add(new AssemblyRecord(assemblyId, item.Input));
                 var sources = item.Input.Sources.Where(source => IsAsset(source.AssetPath))
@@ -54,7 +55,11 @@ namespace ArchitectureVisualizer.Analyzer
                         }
 
                         if (TryGetUse(model, node, out var use))
+                        {
                             RecordRelationship(model, source, use, relationships, boundaryTypes, boundaryIdentities);
+                            foreach (var classified in unity.Classify(model, node, use))
+                                RecordRelationship(model, source, classified, relationships, boundaryTypes, boundaryIdentities);
+                        }
                     }
                 }
 
@@ -317,6 +322,7 @@ namespace ArchitectureVisualizer.Analyzer
         };
 
         private readonly record struct RelationshipKey(string Source, string Target, string Unresolved, DependencyKind Kind);
-        private readonly record struct ReferenceUse(SyntaxNode Syntax, ISymbol Symbol, DependencyKind Kind);
     }
+
+    internal readonly record struct ReferenceUse(SyntaxNode Syntax, ISymbol Symbol, DependencyKind Kind);
 }

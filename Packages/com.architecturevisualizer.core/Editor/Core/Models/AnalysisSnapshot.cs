@@ -147,7 +147,8 @@ namespace ArchitectureVisualizer.Core.Models
         Inheritance, InterfaceImplementation, FieldType, PropertyType, ConstructorParameter,
         MethodParameter, ReturnType, Invocation, Instantiation, StaticAccess, GenericArgument,
         Attribute, Delegate, EventSubscribe, EventUnsubscribe, EventInvoke, ExtensionInvocation,
-        Cast, TypeCheck, TypeOf
+        Cast, TypeCheck, TypeOf, UnityComponentLookup, UnityObjectLookup, SerializedType,
+        RequireComponent, UnityMonoBehaviour, UnityScriptableObject, UnityEventReference
     }
 
     [DataContract]
