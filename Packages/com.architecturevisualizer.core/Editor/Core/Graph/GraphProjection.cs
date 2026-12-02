@@ -90,7 +90,7 @@ namespace ArchitectureVisualizer.Core.Graph
         {
             var scripts = view == GraphViewKind.Script;
             var files = snapshot.Files.ToDictionary(file => file.Path, StringComparer.Ordinal);
-            var types = snapshot.Types.ToDictionary(type => type.Id, StringComparer.Ordinal);
+            var types = snapshot.Types.Where(type => !type.IsBoundary).ToDictionary(type => type.Id, StringComparer.Ordinal);
             var edges = new Dictionary<(string Source, string Target), List<GraphEvidence>>();
             var issues = new List<ProjectionIssue>();
             foreach (var relationship in snapshot.Relationships)

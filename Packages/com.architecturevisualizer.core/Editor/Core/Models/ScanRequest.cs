@@ -8,12 +8,13 @@ namespace ArchitectureVisualizer.Core.Models
     [DataContract]
     public sealed class ScanRequest
     {
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
 
         [DataMember] public int SchemaVersion = CurrentSchemaVersion;
         [DataMember] public string ProjectRoot;
         [DataMember] public string ContextId;
         [DataMember] public AssemblyInput[] Assemblies = Array.Empty<AssemblyInput>();
+        [DataMember] public AssemblyInput[] BoundaryAssemblies = Array.Empty<AssemblyInput>();
     }
 
     [DataContract]
@@ -23,6 +24,7 @@ namespace ArchitectureVisualizer.Core.Models
         [DataMember] public string DefinitionPath;
         [DataMember] public string DefinitionGuid;
         [DataMember] public bool EditorOnly;
+        [DataMember] public bool IsBoundary;
         [DataMember] public string LanguageVersion;
         [DataMember] public bool AllowUnsafe;
         [DataMember] public string[] Defines = Array.Empty<string>();
@@ -41,6 +43,7 @@ namespace ArchitectureVisualizer.Core.Models
         [DataMember] public string Path;
         [DataMember] public string AssetPath;
         [DataMember] public string AssetGuid;
+        [DataMember] public string AssemblyReferencePath;
     }
 
     public static class ScanProtocol

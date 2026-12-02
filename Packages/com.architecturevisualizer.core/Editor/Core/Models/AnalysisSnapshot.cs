@@ -72,6 +72,7 @@ namespace ArchitectureVisualizer.Core.Models
         [DataMember] public string AssetGuid { get; private set; }
         [DataMember] public string Path { get; private set; }
         [DataMember] public string AssemblyId { get; private set; }
+        [DataMember] public string AssemblyReferencePath { get; private set; }
         [DataMember] private string[] _declaredTypeIds;
 
         public string Id => string.IsNullOrEmpty(AssetGuid) ? Path : AssetGuid;
@@ -82,6 +83,7 @@ namespace ArchitectureVisualizer.Core.Models
             AssetGuid = source.AssetGuid;
             Path = source.AssetPath;
             AssemblyId = assemblyId;
+            AssemblyReferencePath = source.AssemblyReferencePath;
             _declaredTypeIds = declaredTypeIds.ToArray();
         }
     }
@@ -94,18 +96,20 @@ namespace ArchitectureVisualizer.Core.Models
         [DataMember] public string MetadataName { get; private set; }
         [DataMember] public string Namespace { get; private set; }
         [DataMember] public NodeKind Kind { get; private set; }
+        [DataMember] public bool IsBoundary { get; private set; }
         [DataMember] private SourceLocation[] _declarations;
 
         public IReadOnlyList<SourceLocation> Declarations => Array.AsReadOnly(_declarations);
 
         public TypeRecord(string id, string assemblyId, string metadataName, string @namespace,
-            NodeKind kind, IEnumerable<SourceLocation> declarations)
+            NodeKind kind, IEnumerable<SourceLocation> declarations, bool isBoundary = false)
         {
             Id = id;
             AssemblyId = assemblyId;
             MetadataName = metadataName;
             Namespace = @namespace;
             Kind = kind;
+            IsBoundary = isBoundary;
             _declarations = declarations.ToArray();
         }
     }
@@ -118,9 +122,13 @@ namespace ArchitectureVisualizer.Core.Models
         [DataMember] public string DefinitionPath { get; private set; }
         [DataMember] public string DefinitionGuid { get; private set; }
         [DataMember] public bool EditorOnly { get; private set; }
+        [DataMember] public bool IsBoundary { get; private set; }
         [DataMember] private string[] _declaredReferences;
 
         public IReadOnlyList<string> DeclaredReferences => Array.AsReadOnly(_declaredReferences);
+        public bool IsPredefined => string.IsNullOrEmpty(DefinitionPath) &&
+            Name is "Assembly-CSharp" or "Assembly-CSharp-Editor" or
+                "Assembly-CSharp-firstpass" or "Assembly-CSharp-Editor-firstpass";
 
         public AssemblyRecord(string id, AssemblyInput assembly)
         {
@@ -129,7 +137,8 @@ namespace ArchitectureVisualizer.Core.Models
             DefinitionPath = assembly.DefinitionPath;
             DefinitionGuid = assembly.DefinitionGuid;
             EditorOnly = assembly.EditorOnly;
-            _declaredReferences = assembly.DeclaredReferences.ToArray();
+            IsBoundary = assembly.IsBoundary;
+            _declaredReferences = (assembly.DeclaredReferences ?? Array.Empty<string>()).ToArray();
         }
     }
 

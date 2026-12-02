@@ -20,6 +20,10 @@ namespace ArchitectureVisualizer.Analyzer
             var assemblies = new List<AssemblyRecord>();
             var files = new List<FileRecord>();
             var types = new Dictionary<string, TypeRecord>(StringComparer.Ordinal);
+            var boundaryTypes = new Dictionary<string, TypeRecord>(StringComparer.Ordinal);
+            var boundaryIdentities = new Dictionary<string, string>(StringComparer.Ordinal);
+            var boundaryCatalog = (request.BoundaryAssemblies ?? Array.Empty<AssemblyInput>())
+                .ToDictionary(assembly => assembly.Name, StringComparer.Ordinal);
             var relationships = new Dictionary<RelationshipKey, Dictionary<(string, int, int), DependencyEvidence>>();
             using var builder = new CompilationBuilder(request, diagnostics);
             foreach (var item in builder.Build())
@@ -50,7 +54,7 @@ namespace ArchitectureVisualizer.Analyzer
                         }
 
                         if (TryGetUse(model, node, out var use))
-                            RecordRelationship(model, source, use, relationships);
+                            RecordRelationship(model, source, use, relationships, boundaryTypes, boundaryIdentities);
                     }
                 }
 
@@ -68,6 +72,30 @@ namespace ArchitectureVisualizer.Analyzer
                 }
             }
 
+            foreach (var pair in boundaryTypes)
+                types.TryAdd(pair.Key, pair.Value);
+            var knownIds = assemblies.Select(assembly => assembly.Id).ToHashSet(StringComparer.Ordinal);
+            var observedNames = boundaryIdentities.Values.ToHashSet(StringComparer.Ordinal);
+            foreach (var pair in boundaryIdentities.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                if (knownIds.Contains(pair.Key))
+                    continue;
+
+                if (!boundaryCatalog.TryGetValue(pair.Value, out var info))
+                {
+                    info = new AssemblyInput
+                    {
+                        Name = pair.Value,
+                        IsBoundary = true,
+                        EditorOnly = pair.Value == "UnityEditor" || pair.Value.StartsWith("UnityEditor.", StringComparison.Ordinal)
+                    };
+                }
+                assemblies.Add(new AssemblyRecord(pair.Key, info));
+            }
+            foreach (var info in boundaryCatalog.Values.Where(info => !observedNames.Contains(info.Name))
+                         .OrderBy(info => info.Name, StringComparer.Ordinal))
+                assemblies.Add(new AssemblyRecord(info.Name, info));
+
             return new AnalysisSnapshot(Version, builder.FinishFingerprint(), request.ContextId,
                 files.OrderBy(file => file.Path, StringComparer.Ordinal),
                 types.Values.OrderBy(type => type.Id, StringComparer.Ordinal), assemblies,
@@ -76,7 +104,8 @@ namespace ArchitectureVisualizer.Analyzer
         }
 
         private static void RecordRelationship(SemanticModel model, SourceInput source, ReferenceUse use,
-            Dictionary<RelationshipKey, Dictionary<(string, int, int), DependencyEvidence>> relationships)
+            Dictionary<RelationshipKey, Dictionary<(string, int, int), DependencyEvidence>> relationships,
+            Dictionary<string, TypeRecord> boundaryTypes, Dictionary<string, string> boundaryIdentities)
         {
             var enclosingType = use.Syntax.Ancestors().FirstOrDefault(IsTypeDeclaration);
             if (enclosingType == null || model.GetDeclaredSymbol(enclosingType) is not INamedTypeSymbol owner)
@@ -107,6 +136,17 @@ namespace ArchitectureVisualizer.Analyzer
 
             var targetSymbol = use.Symbol is ITypeSymbol ? target : use.Symbol;
             targetSymbol = targetSymbol?.OriginalDefinition;
+            if (target != null && !boundaryTypes.ContainsKey(targetId))
+            {
+                var declarations = Locations(target.OriginalDefinition);
+                if (!declarations.Any(location => IsAsset(location.AssetPath)))
+                {
+                    var assemblyId = target.ContainingAssembly.Identity.ToString();
+                    boundaryIdentities.TryAdd(assemblyId, target.ContainingAssembly.Name);
+                    boundaryTypes.Add(targetId, new TypeRecord(targetId, assemblyId, MetadataName(target),
+                        NamespaceName(target), ToNodeKind(target.TypeKind), declarations, isBoundary: true));
+                }
+            }
             var sourceName = model.GetEnclosingSymbol(span.Start)?.ToDisplayString() ?? owner.ToDisplayString();
             evidence.Add(site, new DependencyEvidence(
                 string.IsNullOrEmpty(source.AssetGuid) ? source.AssetPath : source.AssetGuid,
