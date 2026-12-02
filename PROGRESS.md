@@ -207,3 +207,13 @@ Timer `w1` resumed work after the operator-reported 04:41 WIB (UTC+07:00) Codex 
 - The same `dotnet build` and `GraphProbe.dll` check as 5a with stdin `$TMPDIR/av-m5-fixture.json` exited 0. Ten fixture groups passed, including refresh coalescing and blocking during compilation.
 
 Next implementation criterion is **5c, scoped and deterministic exports**.
+
+### 5c export checkpoint
+
+`bd5c78e392b788d01f8a7eb3cf99ea6f6282b412` adds a local export picker for visible and whole-snapshot JSON, Mermaid, Graphviz DOT and CSV. It keeps portable paths, stable graph and evidence IDs, explicit counts and CSV formula safety. The output is atomically replaced after a complete write.
+
+- An initial GraphProbe compile reported `CS0119` because the fixture helper shadowed `System.IO.File`. Renaming the fixture helper fixed it.
+- The same GraphProbe build as 5b, then `dotnet "$TMPDIR/av-m5-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" "$TMPDIR/av-m5-exports" < "$TMPDIR/av-m5-fixture.json"`, exited 0. Eleven fixture groups passed with zero build warnings or errors. The export fixture verified repeat bytes, scope, evidence links, redaction, quoting and atomic replacement for all four formats.
+- `node "$TMPDIR/av-m5-export-parsers/check.mjs" "$TMPDIR/av-m5-exports"` exited 0. Mermaid 12.4.1 and Graphviz via `@viz-js/viz` 3.31.0 parsed both scopes. These validation dependencies were installed in scratch using Node 24.4.1 and jsdom 29.1.1. Python `json` and `csv.DictReader` also parsed both scopes and verified counts and the escaped evidence row.
+
+Next implementation criterion is **5d, live lifecycle and P1 verification**.
