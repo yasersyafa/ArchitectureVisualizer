@@ -1,0 +1,8 @@
+{
+  "ServiceLookups": ["M:AvPatterns.Locator.Get``1"],
+  "ServiceRegistrations": ["M:AvPatterns.Locator.Register``2"],
+  "EventPublishers": ["M:AvPatterns.Bus.Publish``1(``0)", "M:AvPatterns.Bus.Publish(System.Type)"],
+  "EventSubscribers": ["M:AvPatterns.Bus.Subscribe``1(System.Action{``0})"],
+  "SingletonAnalysis": true,
+  "StateTransitions": ["M:AvPatterns.Machine.Set(AvPatterns.IMode)", "M:AvPatterns.Machine.Set``1"]
+}

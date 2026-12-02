@@ -121,9 +121,23 @@ namespace ArchitectureVisualizer.Analyzer
                 _ => null
             };
             return type is INamedTypeSymbol named && SymbolEqualityComparer.Default.Equals(owner, named) &&
-                owner.InstanceConstructors.All(constructor => constructor.DeclaredAccessibility == Accessibility.Private)
+                owner.InstanceConstructors.All(constructor => constructor.DeclaredAccessibility == Accessibility.Private) &&
+                !member.DeclaringSyntaxReferences.Any(reference => ReturnsFreshInstance(reference.GetSyntax()))
                 ? owner : null;
         }
+
+        private static bool ReturnsFreshInstance(SyntaxNode syntax) => syntax switch
+        {
+            MethodDeclarationSyntax method => Allocates(method.ExpressionBody?.Expression, method.Body),
+            PropertyDeclarationSyntax property => Allocates(property.ExpressionBody?.Expression, null) ||
+                property.AccessorList?.Accessors.Any(accessor => accessor.Keyword.ValueText == "get" &&
+                    Allocates(accessor.ExpressionBody?.Expression, accessor.Body)) == true,
+            _ => false
+        };
+
+        private static bool Allocates(ExpressionSyntax expression, BlockSyntax body) =>
+            expression is BaseObjectCreationExpressionSyntax || body is { Statements.Count: 1 } &&
+                body.Statements[0] is ReturnStatementSyntax { Expression: BaseObjectCreationExpressionSyntax };
 
         private static INamedTypeSymbol NamedTarget(ITypeSymbol type) =>
             type is INamedTypeSymbol named && type.TypeKind != TypeKind.Error ? named : null;

@@ -18,6 +18,7 @@ namespace ArchitectureVisualizer.Editor.Graph
 
         private readonly VisualElement _nodeLayer = new() { pickingMode = PickingMode.Ignore };
         private readonly VisualElement _marquee = new() { pickingMode = PickingMode.Ignore };
+        private readonly GraphMinimap _minimap;
         private readonly Dictionary<string, Vector2> _positions = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Label> _labels = new(StringComparer.Ordinal);
         private readonly HashSet<(string, string)> _edges = new();
@@ -25,6 +26,7 @@ namespace ArchitectureVisualizer.Editor.Graph
         private readonly HashSet<string> _selectedIds = new(StringComparer.Ordinal);
         private GraphEdge _selectedEdge;
         private Vector2 _pan;
+        private Rect _graphBounds;
         private float _zoom = 1;
         private bool _pendingFit;
         private int _pointerId = -1;
@@ -54,11 +56,15 @@ namespace ArchitectureVisualizer.Editor.Graph
             _marquee.AddToClassList("av-marquee");
             _marquee.style.display = DisplayStyle.None;
             Add(_marquee);
+            _minimap = new GraphMinimap(Recenter);
+            Add(_minimap);
             generateVisualContent += DrawEdges;
             RegisterCallback<GeometryChangedEvent>(_ =>
             {
                 if (_pendingFit)
                     Fit();
+                else
+                    UpdateMinimap();
             });
             RegisterCallback<WheelEvent>(Zoom);
             RegisterCallback<PointerDownEvent>(PointerDown);
@@ -97,6 +103,8 @@ namespace ArchitectureVisualizer.Editor.Graph
             var nextEdge = previousEdge == null ? null : graph.Edges.FirstOrDefault(edge =>
                 edge.SourceId == previousEdge.SourceId && edge.TargetId == previousEdge.TargetId);
             SetSelection(graph.Nodes.Where(node => _selectedIds.Contains(node.Id)), nextEdge);
+            UpdateGraphBounds();
+            UpdateMinimap();
             Fit();
         }
 
@@ -133,13 +141,15 @@ namespace ArchitectureVisualizer.Editor.Graph
             }
 
             _pendingFit = false;
-            var min = new Vector2(_positions.Values.Min(point => point.x), _positions.Values.Min(point => point.y));
-            var max = new Vector2(_positions.Values.Max(point => point.x) + NodeWidth,
-                _positions.Values.Max(point => point.y) + NodeHeight);
-            var size = max - min;
+            var size = _graphBounds.size;
             _zoom = Mathf.Min(1, Mathf.Min((contentRect.width - Margin * 2) / size.x,
                 (contentRect.height - Margin * 2) / size.y));
-            _pan = contentRect.center - (min + size / 2) * _zoom;
+            Recenter(_graphBounds.center);
+        }
+
+        private void Recenter(Vector2 graphPoint)
+        {
+            _pan = contentRect.center - graphPoint * _zoom;
             UpdateViewport();
         }
 
@@ -155,7 +165,31 @@ namespace ArchitectureVisualizer.Editor.Graph
         {
             _nodeLayer.style.translate = new Translate(_pan.x, _pan.y);
             _nodeLayer.style.scale = new Scale(new Vector3(_zoom, _zoom, 1));
+            UpdateMinimap();
             MarkDirtyRepaint();
+        }
+
+        private void UpdateGraphBounds()
+        {
+            if (_positions.Count == 0)
+            {
+                _graphBounds = default;
+                return;
+            }
+            var min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
+            var max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+            foreach (var point in _positions.Values)
+            {
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+            _graphBounds = new Rect(min, max - min + HalfNode * 2);
+        }
+
+        private void UpdateMinimap()
+        {
+            var viewport = new Rect((contentRect.position - _pan) / _zoom, contentRect.size / _zoom);
+            _minimap.UpdateMap(_positions, _graphBounds, viewport, HalfNode * 2);
         }
 
         private void Zoom(WheelEvent evt)
@@ -239,6 +273,8 @@ namespace ArchitectureVisualizer.Editor.Graph
                 foreach (var id in _selectedIds)
                     MoveNode(id, _positions[id] + delta / _zoom);
                 _movedSelection |= delta != Vector2.zero;
+                UpdateGraphBounds();
+                UpdateMinimap();
                 MarkDirtyRepaint();
             }
             evt.StopPropagation();

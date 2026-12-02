@@ -48,6 +48,7 @@ Open **Tools > Architecture Visualizer > Open Window** and choose **Scan Assets*
 - Drag a node to move it. Drag the background or middle-drag to pan. Scroll to zoom and use **Fit** to see the full graph. Cycle the layout button for left-to-right, top-to-bottom, and an alphabetical grid.
 - Shift-drag to select nodes in a box. Control-click or Command-click to add or remove a node. Hold the same modifier while box selecting to add to the current selection. Drag a selected node to move the selection together.
 - Turn on **Remember positions** to keep nodes you move by view and layout. **Reset positions** clears the saved positions for the current view and layout.
+- The minimap shows the full graph and the current viewport. Click it to recenter the canvas.
 - In **Folder**, enter a folder root and group depth. In **Namespace**, set a namespace root or select the global namespace from the hierarchy. Select a group to drill into it or view its scripts and classes. **Back** restores the previous drill-down scope.
 - Select **Internal dependencies** on a group to inspect the evidence within it. **Show internal arrows** draws that relationship on the canvas.
 - In **Assembly**, solid arrows show observed use and dashed arrows show declared references with no visible use. Select an edge to see each channel. Select an assembly to inspect its asmdef and any asmref assets that contribute scripts.
@@ -73,7 +74,7 @@ The lookup type argument identifies the service contract. Registration uses the 
 
 Add `EventPublishers` and `EventSubscribers` arrays to opt in to Event Bus roles. Example method IDs are `M:MyGame.Bus.Publish``1(``0)` and `M:MyGame.Bus.Subscribe``1(System.Action{``0})`. A role uses the resolved generic event argument or a `typeof(Event)` passed as the first parameter. The publisher and subscriber each point to the event type. Delivery and dispatch order remain runtime behavior.
 
-Set `SingletonAnalysis` to `true` to classify static access to self-typed members on classes with private constructors. The separate inferred Singleton role describes the shape of the API. Instance lifetime and uniqueness depend on runtime behavior.
+Set `SingletonAnalysis` to `true` to classify static access to self-typed members on classes with private constructors. Visible factories that return a fresh object are excluded. The separate inferred Singleton role describes the shape of the API. Instance lifetime and uniqueness depend on runtime behavior.
 
 Add `StateTransitions` with exact method IDs such as `M:MyGame.Machine.Set(MyGame.IState)`. The analyzer records a state interface or abstract base as a contract. Explicit concrete generic types, object creation, and statically sealed values identify transition targets. Dynamically chosen, interface-valued, or generic-unbound targets remain unresolved.
 
@@ -129,13 +130,13 @@ Choose **Export**, choose **Visible graph** or **Whole snapshot**, and select JS
 
 ### Validation
 
-Publish the worker in a scratch copy of the project. Copy the contents of `Tools~/AssemblyFixtures` into `Assets/ArchitectureMilestoneFixture`, `Tools~/DiagnosticsFixtures` into `Assets/ArchitectureDiagnosticsFixture`, and `Tools~/UnityWorkflowProbe` into `Assets/ArchitectureVisualizerWorkflowTests`. Run `GraphWorkflowTests` in Edit Mode. `Tools~/AnalyzerTests` and `Tools~/GraphProbe` cover worker behavior, graph queries, and export serialization outside the Editor.
+Publish the worker in a scratch copy of the project. Copy the contents of `Tools~/AssemblyFixtures` into `Assets/ArchitectureMilestoneFixture`, `Tools~/DiagnosticsFixtures` into `Assets/ArchitectureDiagnosticsFixture`, and `Tools~/UnityWorkflowProbe` into `Assets/ArchitectureVisualizerWorkflowTests`. Copy `.cs` files from `Tools~/PatternFixtures` into `Assets/ArchitecturePatternFixture` and its `Patterns.json` into `ProjectSettings/ArchitectureVisualizerPatterns.json`. Run `GraphWorkflowTests` in Edit Mode. `Tools~/AnalyzerTests` and `Tools~/GraphProbe` cover worker behavior, graph queries, and export serialization outside the Editor.
 
 ## Development Status
 
 - Version: 0.1.0
 - Status: Early Development
-- Current milestone: Lifecycle, cache and export
+- Current milestone: Optional pattern analysis and graph interactions
 
 ## Author
 

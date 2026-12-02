@@ -40,14 +40,7 @@ def verify(executable, core_library, snapshot_path):
         disabled = run()
         assert not any(edge["Kind"] >= 27 for edge in disabled["_relationships"])
         assert run()["ReusedAssemblyCount"] == 1
-        settings.write_text(json.dumps({
-            "ServiceLookups": ["M:AvPatterns.Locator.Get``1"],
-            "ServiceRegistrations": ["M:AvPatterns.Locator.Register``2"],
-            "EventPublishers": ["M:AvPatterns.Bus.Publish``1(``0)", "M:AvPatterns.Bus.Publish(System.Type)"],
-            "EventSubscribers": ["M:AvPatterns.Bus.Subscribe``1(System.Action{``0})"],
-            "SingletonAnalysis": True,
-            "StateTransitions": ["M:AvPatterns.Machine.Set(AvPatterns.IMode)", "M:AvPatterns.Machine.Set``1"],
-        }), encoding="utf-8")
+        shutil.copyfile(fixtures / "Patterns.json", settings)
         enabled = run()
         assert enabled["ReusedAssemblyCount"] == 0 and enabled["InputFingerprint"] != disabled["InputFingerprint"]
         assert not enabled["IsPartial"], enabled["_diagnostics"]

@@ -95,6 +95,20 @@ atomically in Library. Project-scoped layout preferences live in UserSettings.
 Export builds a portable representation of the snapshot or displayed
 projection, with stable IDs linking relationships and evidence.
 
+## Optional patterns and graph interaction
+
+Pattern configuration is read by the worker and contributes to the assembly
+cache key. Exact Roslyn method IDs bind configured service, event and state
+APIs. Singleton classification is a separate opt-in. Pattern kinds identify
+roles, while confidence determines graph filtering and confirmed diagnostics.
+Event roles point to the event type. Inferred bindings and Singleton roles
+remain separate from confirmed evidence.
+
+The canvas owns transient selection, pointer gestures and viewport state.
+The minimap derives its view from the same node bounds and pan/zoom transform.
+Moved positions are stored by view, layout and stable node ID in the project
+UserSettings asset when the user enables retention.
+
 ## Coding Conventions
 
 - PascalCase for types, methods, and properties.

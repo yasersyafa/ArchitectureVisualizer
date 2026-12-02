@@ -13,6 +13,60 @@ using UnityEngine.UIElements;
 public sealed partial class GraphWorkflowTests
 {
     [UnityTest]
+    public IEnumerator MinimapTracksViewportAndRecentersWithoutScan()
+    {
+        ArchitectureVisualizerWindow.OpenWindow();
+        var window = EditorWindow.GetWindow<ArchitectureVisualizerWindow>();
+        try
+        {
+            var root = window.rootVisualElement;
+            if (root.Q<Button>("av-scan") == null)
+                window.CreateGUI();
+            var scan = root.Q<Button>("av-scan");
+            Submit(scan);
+            yield return Until(() => Field<AnalysisSnapshot>(window, "_snapshot") != null && scan.enabledSelf);
+            var published = Field<AnalysisSnapshot>(window, "_snapshot");
+            var canvas = root.Q("av-graph");
+            var minimap = canvas.Q("av-minimap");
+            yield return Until(() => minimap.contentRect.width > 50 && minimap.contentRect.height > 40);
+
+            Submit(root.Q<Button>("av-fit"));
+            var bounds = Field<Rect>(minimap, "_graphBounds");
+            var fit = Field<Rect>(minimap, "_viewport");
+            Assert.That(bounds.width, Is.GreaterThan(1));
+            Assert.That(Vector2.Distance(fit.center, bounds.center), Is.LessThan(0.01f));
+            var hover = minimap.LocalToWorld(minimap.contentRect.center + new Vector2(16, -12));
+            SendPointer<PointerDownEvent>(minimap, EventType.MouseDown, hover, 0);
+            SendPointer<PointerUpEvent>(minimap, EventType.MouseUp, hover, 0);
+            var recentered = Field<Rect>(minimap, "_viewport");
+            Assert.That(Vector2.Distance(recentered.center, fit.center), Is.GreaterThan(1));
+            Assert.That(recentered.width, Is.EqualTo(fit.width));
+
+            var center = canvas.LocalToWorld(canvas.contentRect.center);
+            using (var wheel = WheelEvent.GetPooled(new Event
+                   { type = EventType.ScrollWheel, delta = new Vector2(0, -4), mousePosition = center }))
+            {
+                wheel.target = canvas;
+                canvas.SendEvent(wheel);
+            }
+            var zoomed = Field<Rect>(minimap, "_viewport");
+            Assert.That(zoomed.width, Is.LessThan(recentered.width));
+            SendPointer<PointerDownEvent>(canvas, EventType.MouseDown, center, 2);
+            SendPointer<PointerMoveEvent>(canvas, EventType.MouseDrag, center + new Vector2(25, 10), 2);
+            SendPointer<PointerUpEvent>(canvas, EventType.MouseUp, center + new Vector2(25, 10), 2);
+            Assert.That(Field<Rect>(minimap, "_viewport").center, Is.Not.EqualTo(zoomed.center));
+            Assert.That(Field<AnalysisSnapshot>(window, "_snapshot"), Is.SameAs(published));
+
+            root.Q<TextField>("av-search").value = "an unavailable script v6 test";
+            Assert.That(minimap.style.display.value, Is.EqualTo(DisplayStyle.None));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [UnityTest]
     public IEnumerator GraphRemembersPositionsByViewAndLayout()
     {
         ArchitectureVisualizerWindow.OpenWindow();

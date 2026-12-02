@@ -101,11 +101,11 @@ public sealed partial class GraphWorkflowTests
             search.value = string.Empty;
             var exclude = root.Q<TextField>("av-exclude");
             exclude.value = FixtureRoot + "/Client";
-            Assert.That(Projection().Nodes.All(node => node.Label != "Consumer"), Is.True);
+            Assert.That(Projection().Nodes.Any(IsFixtureConsumer), Is.False);
             exclude.value = string.Empty;
             var filter = root.Q<EnumField>("av-assembly-filter");
             filter.value = AssemblyVisibility.Runtime;
-            Assert.That(Projection().Nodes.All(node => node.Label != "Consumer"), Is.True);
+            Assert.That(Projection().Nodes.Any(IsFixtureConsumer), Is.False);
             filter.value = AssemblyVisibility.All;
             var dependency = root.Q<DropdownField>("av-kind");
             dependency.value = nameof(DependencyKind.Invocation);
@@ -125,7 +125,7 @@ public sealed partial class GraphWorkflowTests
             var depth = root.Q<IntegerField>("av-traversal-depth");
             direction.value = TraversalDirection.Outgoing;
             depth.value = 1;
-            Select(node => node.Label == "Consumer");
+            Select(IsFixtureConsumer);
             Submit(inspector.Q<Button>("av-focus"));
             Assert.That(Projection().Nodes.Select(node => node.Label), Is.EquivalentTo(new[] { "Consumer", "Model", "Shared" }));
             depth.value = 0;
@@ -139,6 +139,9 @@ public sealed partial class GraphWorkflowTests
             Assert.That(Field<AnalysisSnapshot>(window, "_snapshot"), Is.SameAs(snapshot));
 
             GraphProjection Projection() => Field<GraphProjection>(window, "_projection");
+
+            bool IsFixtureConsumer(GraphNode node) => node.Types.Any(type =>
+                type.MetadataName == "ArchitectureFixture.Client.Consumer");
 
             void Select(Func<GraphNode, bool> match)
             {

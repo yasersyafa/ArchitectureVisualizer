@@ -14,7 +14,7 @@ namespace ArchitectureVisualizer.Analyzer
 {
     internal static class SemanticAnalyzer
     {
-        internal const string Version = "1.4.0";
+        internal const string Version = "1.4.1";
 
         public static AnalysisSnapshot Analyze(ScanRequest request)
         {

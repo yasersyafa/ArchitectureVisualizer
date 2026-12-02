@@ -4,7 +4,9 @@ namespace AvPatterns
     {
         private SharedStore() { }
         public static SharedStore Instance { get; } = new SharedStore();
+        public static SharedStore Get() => Instance;
         public static SharedStore Create() => new SharedStore();
+        public static SharedStore Fresh { get { return new SharedStore(); } }
     }
 
     public sealed class OrdinaryStore
@@ -18,7 +20,9 @@ namespace AvPatterns
         public void UseStores()
         {
             var first = SharedStore.Instance;
-            var second = SharedStore.Create();
+            var second = SharedStore.Get();
+            var factory = SharedStore.Create();
+            var freshProperty = SharedStore.Fresh;
             var other = OrdinaryStore.Instance;
         }
     }
