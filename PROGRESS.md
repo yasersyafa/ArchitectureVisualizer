@@ -285,3 +285,13 @@ Live pattern verification stays in 6f. The next implementation criterion is **6b
 - `dotnet "$TMPDIR/av-m6-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" --patterns < "$TMPDIR/av-m6-event-fixture.json"` exited 0. The graph and the JSON/CSV roles were verified without a publisher-to-subscriber edge.
 
 The next implementation criterion is **6c, Singleton and State Pattern**.
+
+### 6c Singleton and State Pattern checkpoint
+
+`1c1daad8d2ac868146e1db2f8cbf46950c0e85bb` adds independently opt-in Singleton and State Pattern evidence. Singleton static access is confirmed, with its role separately inferred. State APIs expose contracts, concrete targets and unresolved runtime choices. Inferred evidence is also excluded from cycle source locations when links carry mixed confidence.
+
+- Repeated the 6a publish and GraphProbe build commands. Both exited 0. `python3 "$p/Tools~/AnalyzerTests/verify_patterns.py" "$worker" "$framework" "$TMPDIR/av-m6-state-fixture.json"` exited 0. All three pattern groups passed, including the public-constructor lookalike, dynamic and generic state choices, and explicit targets.
+- `dotnet "$TMPDIR/av-m6-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" --patterns < "$TMPDIR/av-m6-state-fixture.json"` exited 0 after correcting a fixture assertion. The initial assertion overlooked ordinary structural self-references in the Singleton fixture. The corrected inference-only diagnostics verify the inferred role contributes neither cycles nor coupling. The same run checked confirmed state contract and transition roles.
+- Repeated GraphProbe on `$TMPDIR/av-m6-regression.json` after the diagnostics change. All eleven groups passed.
+
+Live pattern verification remains part of 6f. The next implementation criterion is **6d, box and multi-selection**.
