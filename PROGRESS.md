@@ -189,3 +189,9 @@ The worktree was clean at `6ee71e1c52b2cbfec57dafc81942eb18be23900e`. The operat
 2. **5b. Cache and refresh.** Verify cache recovery, source and define invalidation, dependency impact, and debounced refresh with a conservative full-scan fallback.
 3. **5c. Export.** Verify deterministic, scoped JSON, Mermaid, DOT and CSV with evidence and escaping.
 4. **5d. Performance and P1 gates.** Measure scan and canvas work in the project, verify Edit Mode workflows and runtime isolation, and document actual results, usage and limitations.
+
+### Early lifecycle checkpoint
+
+`3d80dd3d1cac45d08057fc3cf74ff6554b62237f` adds explicit Cancel and generation ownership. A canceled or superseded attempt cannot publish a result or re-enable the controls for a newer scan. The existing snapshot stays available and is marked stale after cancellation.
+
+`dotnet build Packages/com.architecturevisualizer.core/Tools~/GraphProbe/GraphProbe.csproj -c Release --artifacts-path "$TMPDIR/av-m5-graph-dotnet"` passed with zero warnings or errors. `dotnet "$TMPDIR/av-m5-graph-dotnet/bin/GraphProbe/release/GraphProbe.dll" < "$TMPDIR/av-m4-fixture.json"` passed all nine fixture groups, including explicit cancellation, last-snapshot preservation and rejection of a superseded generation. The live Editor workflow for 5a remains part of 5d. Next checked slice is **5b, cache and refresh**. No quota reset time was available at this checkpoint.
