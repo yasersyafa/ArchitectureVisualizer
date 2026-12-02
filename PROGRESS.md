@@ -295,3 +295,12 @@ The next implementation criterion is **6c, Singleton and State Pattern**.
 - Repeated GraphProbe on `$TMPDIR/av-m6-regression.json` after the diagnostics change. All eleven groups passed.
 
 Live pattern verification remains part of 6f. The next implementation criterion is **6d, box and multi-selection**.
+
+### 6d Box and multi-selection checkpoint
+
+`bf4d4b9248307ad1141965651d6c807c82da337f` adds Control/Command toggle selection, additive or replacing Shift-drag boxes, group dragging, and a multi-selection inspector summary. It keeps the stable IDs that are still visible after projection changes.
+
+- On the scratch `av-unity` project with the version 5 worker and the README's workflow fixtures, under `UPM_CACHE_ROOT="$TMPDIR/av-m5-upm"`, `unity test "$TMPDIR/av-unity" --editor-version 6000.6.8f1 --mode EditMode --filter GraphWorkflowTests --timeout 385 --output "$TMPDIR/av-m6-selection.xml" -- -logFile "$TMPDIR/av-m6-selection.log"` exited 0. Five passed. Prior pan, zoom, fit, single selection and source navigation remained covered. The new test sent UI Toolkit pointer events to the live scanned graph and checked toggling, group displacement, additive and replacing marquee selection, and updated labels.
+- The same command with filter `GraphSupportsBoxSelectionAndGroupDragging` and `av-m6-selection-verified` log/result basenames exited 0 with the added assertion across a new filtered projection. One passed.
+
+Physical mouse and visual theme checks on the pinned Editor remain **perlu cek di Unity**. The next implementation criterion is **6e, alternate layout and saved positions**.
