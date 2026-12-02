@@ -235,4 +235,17 @@ The Editor commands used `UPM_CACHE_ROOT="$TMPDIR/av-m5-upm"` and the scratch pr
 
 The first four-test run also passed with `--timeout 360` and `av-m5-workflow` log and result basenames. The attempted five-test runs with `--timeout 420` exposed reload-test harness problems. `av-m5-workflow-reload` exited 8 because `RecompileScripts` had no scripts to recompile. `av-m5-workflow-final` and `av-m5-workflow-complete` each exited 8 after the reload when the test iterator lost local state. `av-m5-workflow-reacquired` exited 6 because 6000.6.8f1 rejects `Object.GetInstanceID()` at compile time. The four workflow tests passed in each five-test run that compiled. The separate reload probe verifies the native window across a real script reload without Test Framework coroutine restoration. [Unity script reload API](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/EditorUtility.RequestScriptReload.html)
 
-The next unchecked 5d criterion at this checkpoint is the macOS player build and inspection for AC-10. The pinned Editor checks still need **perlu cek di Unity**.
+### 5d player gate and handoff
+
+| Command | Outcome |
+| --- | --- |
+| `unity build "$TMPDIR/av-unity" --target StandaloneOSX --editor-version 6000.6.8f1 --output "$TMPDIR/av-m5-player/Milestone5.app" --timeout 415 --log-file "$TMPDIR/av-m5-player.log" --no-tail` | Exit 0. Unity reported `Build Finished, Result: Success`. Unity Connect was disabled in the scratch settings for this local build. |
+| `python3 "$av_package/Tools~/AnalyzerTests/check_player.py" "$TMPDIR/av-m5-player/Milestone5.app" "$TMPDIR/av-m5-worker"` | Exit 0. Inspected 193 files and 150 managed assemblies. The runtime assembly was present. Editor and worker binaries were absent. Executable `Milestone5.app/Contents/MacOS/ArchitectureVisualizer` SHA-256 `cc6ceb65a3953bddbbacb71d23367aa63bcf1980dc120ce14e2f97ab833a0e36`. Build kept in scratch. |
+| `python3 "$TMPDIR/av-check-boundaries.py" --check-core-source` | Exit 0. Six Editor-only asmdefs, valid GUIDs, no reference cycles, and no Unity references in Core source. A separate byte comparison matched all 33 package Editor source, asmdef and USS files and both original Assets sources in scratch against the worktree, excluding the three copied probes. |
+| `git diff --check 6ee71e1 HEAD` and `git diff --quiet 6ee71e1 HEAD -- Assets ProjectSettings Packages/manifest.json Packages/packages-lock.json` | Both exit 0. No whitespace errors or changes to the listed project inputs. |
+
+**Milestone 5 implementation and available-Editor verification are complete.** AC-08 passed deterministic scoped export fixtures and parser checks. AC-09 passed standalone and live cancellation, stale snapshot retention, supersession and repaint checks. AC-10 passed Editor/player boundaries and the macOS player artifact inspection. AC-11 delivered the Edit Mode tests and usage documentation, with actual results and limitations recorded here.
+
+**Perlu cek di Unity.** Target version `6000.3.19f1` remains unavailable. Carry forward 1c, 2a, 2c, and the pinned checks for Milestones 3, 4 and 5. Interactive docking, theme checks, an actual external source-editor launch, and the native export save dialog remain manual checks. Automation exercised the source-open callback and local export writer. The next unfinished criterion in roadmap order is pinned 1c. Then rerun the later pinned gates in order. Milestone 6 is outside this implementation request.
+
+Last reported Codex reset was 04:41 WIB (UTC+07:00) on 2026-12-03. No next reset time was shown.
