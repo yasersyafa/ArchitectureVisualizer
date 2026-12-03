@@ -71,7 +71,7 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
             _queued = false;
             try
             {
-                var package = PackageInfo.FindForAssembly(typeof(AnalyzerProvisioning).Assembly);
+                var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(AnalyzerProvisioning).Assembly);
                 if (string.IsNullOrEmpty(package?.resolvedPath))
                     throw new DirectoryNotFoundException("Package Manager could not locate the installed analyzer source.");
                 var projectRoot = Path.GetDirectoryName(Application.dataPath);
