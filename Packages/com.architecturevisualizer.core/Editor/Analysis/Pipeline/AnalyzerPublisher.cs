@@ -130,7 +130,7 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
                 RoslynWorker.Stop(process);
                 throw new TimeoutException("dotnet publish timed out after five minutes.");
             }
-            if (!Task.WaitAll(new Task[] { stdout, stderr }, TimeSpan.FromSeconds(10), token))
+            if (!Task.WaitAll(new Task[] { stdout, stderr }, 10_000, token))
                 throw new TimeoutException("The dotnet publish process did not close its output streams.");
             var outputText = stdout.GetAwaiter().GetResult();
             var errorText = stderr.GetAwaiter().GetResult();
