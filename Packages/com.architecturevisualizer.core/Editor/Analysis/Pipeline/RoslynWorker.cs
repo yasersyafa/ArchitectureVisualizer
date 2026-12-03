@@ -69,7 +69,7 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
             return snapshot;
         }
 
-        private static void Stop(Process process)
+        internal static void Stop(Process process)
         {
             try
             {
