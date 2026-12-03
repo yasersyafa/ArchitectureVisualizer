@@ -335,3 +335,46 @@ The next implementation criterion is **6f, minimap and P2 gate**. Pinned-version
 **Milestone 6 implementation and available-Editor verification are complete.** FR-14 passed the standalone pattern fixtures and live confidence/role inspection. FR-15 passed live UI Toolkit event checks for box and multi-selection, group movement, alternate layout and saved positions, and minimap navigation. The regression suite and the Editor-only player gate also passed.
 
 **Pending, perlu cek di Unity.** `6000.3.19f1` remains unavailable. Carry forward pinned 1c, 2a, 2c and the later gates. Manual checks cover docking and both themes, actual external source-editor launch and native export dialog, and the P2 canvas with physical mouse and keyboard, including the minimap outline, Ctrl/Command gestures, and project reopen with saved positions. The next unfinished criterion is pinned 1c, then the remaining pinned gates in roadmap order. The last known Codex reset was 04:41 WIB (UTC+07:00) on 2026-12-03. No next reset time was shown.
+
+## Final handoff on the upgraded main baseline
+
+- Archived `main` at `e82a03309b1619a5a9ef5c1034c36629d972f65b`, which records Unity `6000.6.8f1 (237b6593792b)`. It contains the specs from `af09bc794dfd22367ca3f10955ede8c50502fb35`. The implementation package came from `ec3484ae36b553695de666a821f849baafd72b96`, where the implementation worktree was clean before verification.
+- `$handoff` is `$TMPDIR/av-handoff.B6WuYm`, `$project` is `$handoff/project`, and `$p` is `$project/Packages/com.architecturevisualizer.core`. Ran `git archive e82a033 | tar -xf - -C "$project"`, parked its package at `$handoff/main-package`, then ran `git archive ec3484a Packages/com.architecturevisualizer.core | tar -xf - -C "$project"`. A Python `tarfile` byte comparison verified all 67 baseline files outside the package and all 167 files in the exact implementation package with no package extras. This used both commits as read-only inputs.
+- `unity editors --installed --format json` listed only `6000.6.8f1`. Unity CLI runs used the archived `ProjectVersion.txt` to choose the installed Editor, with `UPM_CACHE_ROOT="$TMPDIR/av-m5-upm"`. Only the scratch copy received fixture assets, test probes, and settings.
+
+### Standalone checks
+
+| Command | Outcome |
+| --- | --- |
+| `dotnet publish "$p/Tools~/Analyzer/ArchitectureVisualizer.Analyzer.csproj" -c Release --artifacts-path "$handoff/analyzer-dotnet" -o "$handoff/worker"` | Exit 0. Published the protocol 5 worker from the archived package. |
+| `dotnet build "$p/Tools~/GraphProbe/GraphProbe.csproj" -c Release --artifacts-path "$handoff/graph-dotnet"` | Exit 0, zero warnings and errors. |
+| `python3 "$p/Tools~/AnalyzerTests/verify.py" "$worker" "$framework" "$handoff/semantic.json"` and `python3 "$p/Tools~/AnalyzerTests/verify_patterns.py" "$worker" "$framework" "$handoff/patterns.json"` | Both exit 0. Five semantic/context/cache groups and three pattern groups passed. |
+| `dotnet "$graph" "$handoff/exports" < "$handoff/semantic.json"` and `dotnet "$graph" --patterns < "$handoff/patterns.json"` | Both exit 0. Twelve graph, diagnostics, lifecycle and export groups, and three pattern projection groups passed. |
+| `node "$TMPDIR/av-m5-export-parsers/check.mjs" "$handoff/exports"` and a Python `json.loads` / `csv.DictReader` check for both scopes | Exit 0. Mermaid and Graphviz parsed both scopes. JSON and CSV parsing, counts and confidence columns passed. |
+| `python3 "$TMPDIR/av-check-boundaries.py" --check-core-source` | Exit 0. Six Editor-only asmdefs with valid, acyclic references, and Unity-independent Core source. |
+
+`$worker` is `$handoff/worker/ArchitectureVisualizer.Analyzer`, `$graph` is `$handoff/graph-dotnet/bin/GraphProbe/release/GraphProbe.dll`, and `$framework` is `/usr/local/share/dotnet/shared/Microsoft.NETCore.App/8.0.18/System.Private.CoreLib.dll`.
+
+### Unity checks
+
+The four fixture folders and protocol 5 worker were installed as documented in the package README. Existing smoke probes and a verification-only wrapper were copied into the scratch package's `Editor/Presentation/Graph` directory so the asset scan excluded their code.
+
+| Command | Outcome |
+| --- | --- |
+| `unity test "$project" --mode EditMode --filter GraphWorkflowTests --timeout 505 --output "$handoff/editmode.xml" -- -logFile "$handoff/editmode.log"` | Exit 0 on `6000.6.8f1 (237b6593792b)`. Eight passed, zero failed or skipped. Tests covered all five views and queries, diagnostics, saved positions, box/multi-selection, lifecycle and no repaint rescan, minimap, pattern inspection, and source evidence navigation through the test callback. The workflow logged a warm scan of 3139.12 ms, graph preparation of 8.10 ms, and edge paint of 0.09 ms. |
+| `unity run "$project" --timeout 190 -- -nographics -executeMethod HandoffSmoke.Fixtures -logFile "$handoff/fixture-smoke.log"` | Exit 0. `AssemblyProbe.Run`, `UnityClassificationProbe.Run`, and `ProjectRulesProbe.Run` emitted five pass markers for GUID and asmref resolution, observed and boundary assemblies, Unity API positive and negative cases, and project rules including invalid configuration. |
+| `unity run "$project" --timeout 250 -- -nographics -executeMethod HandoffSmoke.CleanProject -logFile "$handoff/clean-smoke.log"` | Exit 0 after parking fixtures, pattern settings, and analysis cache. Menu/USS/Core smoke, Painter2D, Editor/player compilation boundary and real Unity capture passed. `ScanProbe.Run` confirmed `ReadmeEditor` → `Readme` with its evidence at line 9. The scan returned 2 files, 44 types, 60 relationships and 2 `AV1002` compiler-extension notices, with `partial=True`. `PerformanceProbe.Run` measured 508.10 ms context capture, 5594.38 ms cold worker, 1520.66 ms warm worker, 77.26 ms first graph preparation, and 0.83 ms mean over ten subsequent graph preparations. The wrapper also wrote a known Grid/Script position to scratch UserSettings for a separate-process check. |
+| `unity run "$project" --timeout 190 -- -nographics -executeMethod HandoffSmoke.WritePosition -logFile "$handoff/write-position.log"` | Exit 0. Wrote a known Script node position by asset GUID in the Grid preset. |
+| `/Applications/Unity/Hub/Editor/6000.6.8f1/Unity.app/Contents/MacOS/Unity -batchmode -nographics -projectPath "$project" -executeMethod HandoffSmoke.RestartAndReload -logFile "$handoff/restart-verified.log"` under `subprocess.run(timeout=250)` | Exit 0. A separate Editor process restored Grid and Remember Positions from scratch UserSettings and applied the expected node position in the canvas. `ReloadProbe.Run` also verified that the original window survived a real script reload and republished a warm snapshot. |
+| `unity build "$project" --target StandaloneOSX --output "$handoff/HandoffVerification.app" --timeout 505 --log-file "$handoff/player.log" --no-tail` | Exit 0. Unity logged `Build Finished, Result: Success.` Bee child exit codes `4` requested frontend or additional build passes. Unity completed those passes and exited with code `0`. |
+| `python3 "$p/Tools~/AnalyzerTests/check_player.py" "$handoff/HandoffVerification.app" "$handoff/worker"` | Exit 0. Across 193 files and 150 managed assemblies, the runtime assembly was present and the Editor and analyzer binaries were absent. The executable SHA-256 is `596fcdc7bd33b0fb0be0ce8200fc8f87d90efd418270190e7cc089d543e9e240`, independently confirmed with `shasum -a 256`. |
+
+The initial separate-process command logged to `$handoff/restart.log` and exited 1. The scratch verifier had saved the test position under a file path. Real Unity Script node IDs use the asset GUID when available. The writer now uses `AssetDatabase.AssetPathToGUID` and the reader checks the ID from the scan. Only the scratch verifier changed.
+
+On resume after the operator-reported 09:41 WIB (UTC+07:00) reset on 2026-12-03, the saved terminal session returned final exit 0 for the player build and inspection. The Edit Mode XML and existing smoke log pass markers were confirmed. These runs were credited without retry. No later quota reset time was shown.
+
+The post-build byte comparison matched all 167 archived implementation package files and 61 of the 67 archived baseline files outside the package. Unity serialized six files in the scratch copy during the build: `DefaultVolumeProfile.asset`, `PC_RPAsset.asset`, `UniversalRenderPipelineGlobalSettings.asset`, `GraphicsSettings.asset`, `ProjectSettings.asset`, and `UnityConnectSettings.asset`. The source scripts, package manifest, and lockfile remained byte-identical. `git diff --quiet ec3484a -- Assets ProjectSettings Packages` passed in the implementation worktree, and `git rev-parse main` still returned `e82a03309b1619a5a9ef5c1034c36629d972f65b`.
+
+**Final automated verification on `6000.6.8f1` passed.** The clean project reports `AV1002` coverage notices for compiler-extension generated code. The wrapper verified position restoration across Editor processes in addition to window reopen and reload behavior.
+
+**Pending, perlu cek di Unity.** `6000.3.19f1` is unavailable. Criterion 1c is the next pinned check, followed by 2a, 2c and the later pinned gates. Manual checks remain for docking, both themes, physical multi-selection and minimap appearance, visual position restore, external IDE navigation, and the native export dialog.
