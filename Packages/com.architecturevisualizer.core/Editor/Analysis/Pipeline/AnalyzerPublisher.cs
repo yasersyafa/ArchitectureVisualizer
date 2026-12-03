@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using ArchitectureVisualizer.Core.Models;
 
 namespace ArchitectureVisualizer.Analysis.Pipeline
@@ -18,7 +19,7 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
         private const int PublishTimeoutMilliseconds = 300_000;
 
         internal static bool EnsurePublished(string projectRoot, string packageRoot, string version,
-            CancellationToken token)
+            bool useManualOutput, CancellationToken token)
         {
             var executable = RoslynWorker.ExecutablePath(projectRoot);
             var output = Path.GetDirectoryName(executable);
@@ -33,16 +34,18 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
             var project = Path.Combine(source, WorkerName + ".csproj");
             var fingerprint = Fingerprint(packageRoot, version, source, project);
             var stamp = Path.Combine(output, StampName);
-            if (HasOutput(output, Path.GetFileName(executable)) &&
-                File.Exists(stamp) && File.ReadAllText(stamp) == fingerprint)
+            if (!useManualOutput && HasProvisionedOutput(executable) && File.ReadAllText(stamp) == fingerprint)
                 return false;
 
             var build = Path.Combine(setup, "Build", Guid.NewGuid().ToString("N"));
-            var stagedOutput = Path.Combine(build, "publish");
-            Directory.CreateDirectory(build);
+            var stagedOutput = useManualOutput ? Path.Combine(setup, "ManualAnalyzer") : Path.Combine(build, "publish");
             try
             {
-                Publish(project, build, stagedOutput, token);
+                if (!useManualOutput)
+                {
+                    Directory.CreateDirectory(build);
+                    Publish(project, build, stagedOutput, token);
+                }
                 VerifyOutput(projectRoot, stagedOutput, token);
                 if (Fingerprint(packageRoot, version, source, project) != fingerprint)
                     throw new InvalidOperationException("Analyzer sources changed during publishing. Retry analyzer setup.");
@@ -53,9 +56,13 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
             }
             finally
             {
-                TryDelete(build);
+                if (!useManualOutput)
+                    TryDelete(build);
             }
         }
+
+        internal static bool HasProvisionedOutput(string executable) =>
+            File.Exists(Path.Combine(Path.GetDirectoryName(executable), StampName)) && HasOutput(executable);
 
         private static string Fingerprint(string packageRoot, string version, string source, string project)
         {
@@ -68,7 +75,8 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
             var identity = new StringBuilder()
                 .AppendLine("1")
                 .AppendLine(version)
-                .AppendLine(RuntimeInformation.OSDescription)
+                .AppendLine(RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "Windows" :
+                    RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? "macOS" : "Linux")
                 .AppendLine(RuntimeInformation.ProcessArchitecture.ToString());
             foreach (var input in inputs.OrderBy(path => path, StringComparer.Ordinal))
             {
@@ -122,7 +130,8 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
                 RoslynWorker.Stop(process);
                 throw new TimeoutException("dotnet publish timed out after five minutes.");
             }
-            token.ThrowIfCancellationRequested();
+            if (!Task.WaitAll(new Task[] { stdout, stderr }, TimeSpan.FromSeconds(10), token))
+                throw new TimeoutException("The dotnet publish process did not close its output streams.");
             var outputText = stdout.GetAwaiter().GetResult();
             var errorText = stderr.GetAwaiter().GetResult();
             if (process.ExitCode != 0)
@@ -156,23 +165,31 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
 
         private static string Quote(string path) => "\"" + Regex.Replace(path, @"(\\*)""", "$1$1\\\"") + "\"";
 
-        private static bool HasOutput(string directory, string appHost)
+        private static bool HasOutput(string executable)
         {
-            return new[] { appHost, WorkerName + ".dll", WorkerName + ".deps.json", WorkerName + ".runtimeconfig.json",
+            var directory = Path.GetDirectoryName(executable);
+            return new[] { Path.GetFileName(executable), WorkerName + ".dll", WorkerName + ".deps.json", WorkerName + ".runtimeconfig.json",
                     "Microsoft.CodeAnalysis.dll", "Microsoft.CodeAnalysis.CSharp.dll" }
                 .All(file => new FileInfo(Path.Combine(directory, file)) is { Exists: true, Length: > 0 });
         }
 
         private static void VerifyOutput(string projectRoot, string directory, CancellationToken token)
         {
-            var appHost = Path.GetFileName(RoslynWorker.ExecutablePath(projectRoot));
-            if (!HasOutput(directory, appHost))
-                throw new InvalidDataException("The analyzer publish output is incomplete.");
+            var executable = Path.Combine(directory, Path.GetFileName(RoslynWorker.ExecutablePath(projectRoot)));
+            if (!HasOutput(executable))
+                throw new InvalidDataException($"The analyzer publish output is incomplete in {directory}.");
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
             var request = new ScanRequest { ProjectRoot = projectRoot, ContextId = "analyzer-setup" };
-            RoslynWorker.Analyze(request, Path.Combine(directory, appHost), timeout.Token);
+            try
+            {
+                RoslynWorker.Analyze(request, executable, timeout.Token);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                throw new TimeoutException("The analyzer did not respond to the startup check within 30 seconds.");
+            }
         }
 
         private static void ReplaceOutput(string staged, string output, string backup)

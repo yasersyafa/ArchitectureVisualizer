@@ -22,22 +22,34 @@ maintain scalable and loosely coupled codebases.
 
 ## Requirements
 
-- Project target Unity 6000.3.19f1. Milestone 5 Editor verification used Unity 6000.6.8f1. The target still needs verification.
-- .NET 8 SDK and runtime for the local analyzer
+- Unity 6000.3 or later. The project pins Unity 6000.6.8f1.
+- .NET SDK 8 or later, the .NET 8 runtime, and NuGet access for the first restore
 
 ## Installation
 
-Currently available as an embedded Unity package.
+In Unity Package Manager, choose **+ > Install package from git URL**, then enter:
 
-Place the package in `Packages/com.architecturevisualizer.core`. From the Unity project root, publish the analyzer for your operating system.
-
-```sh
-dotnet publish Packages/com.architecturevisualizer.core/Tools~/Analyzer/ArchitectureVisualizer.Analyzer.csproj \
-  -c Release --artifacts-path Library/ArchitectureVisualizer/Build \
-  -o Library/ArchitectureVisualizer/Analyzer
+```text
+https://github.com/yasersyafa/ArchitectureVisualizer.git?path=/Packages/com.architecturevisualizer.core
 ```
 
-Repeat this step after updating the analyzer or recreating `Library/`. Pattern support uses worker protocol 5. Package restore runs during publishing. Scanning runs locally.
+Add `#<tag-or-commit>` after the package path to pin a revision. For an embedded install, place the package in `Packages/com.architecturevisualizer.core`.
+
+After package import and script compilation, the Editor prepares the analyzer in the background. **Scan Assets** becomes available when setup succeeds. Setup reuses a matching publish in `Library/ArchitectureVisualizer/Analyzer` and rebuilds it when the package version or analyzer inputs change, or when Unity recreates `Library`.
+
+If setup fails, check the Unity Console. Install the SDK and runtime or correct NuGet access, then use **Tools > Architecture Visualizer > Retry Analyzer Setup**. If the SDK is in a custom location, launch Unity with `DOTNET_ROOT` set to the directory containing `dotnet`. A failed replacement preserves the previous analyzer files and any graph already shown in the window.
+
+### Manual fallback
+
+From the Unity project's root, publish from the installed package directory. Use `Packages/com.architecturevisualizer.core` for an embedded install, or the corresponding package directory under `Library/PackageCache` for a Git install.
+
+```sh
+dotnet publish "<installed-package-directory>/Tools~/Analyzer/ArchitectureVisualizer.Analyzer.csproj" \
+  -c Release --artifacts-path Library/ArchitectureVisualizer/ManualBuild \
+  -o Library/ArchitectureVisualizer/ManualAnalyzer
+```
+
+Choose **Tools > Architecture Visualizer > Use Manually Published Analyzer**. Unity checks the worker using the scan protocol and moves the validated output into place. Run the command again from the currently installed package when replacing a manual build.
 
 ## Usage
 

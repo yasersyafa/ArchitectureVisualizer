@@ -59,6 +59,8 @@ namespace ArchitectureVisualizer.Editor.Windows
         private Button _resetPositions;
         private Label _resultLabel;
         private Label _statusLabel;
+        private Label _analyzerSetupLabel;
+        private Button _retryAnalyzerButton;
         private double _lastScanMilliseconds;
         private double _lastGraphMilliseconds;
 
@@ -130,12 +132,18 @@ namespace ArchitectureVisualizer.Editor.Windows
             var status = new VisualElement();
             status.AddToClassList("av-status-bar");
             status.Add(_statusLabel);
+            _analyzerSetupLabel = new Label { name = "av-analyzer-setup" };
+            status.Add(_analyzerSetupLabel);
+            _retryAnalyzerButton = new Button(AnalyzerProvisioning.Retry) { text = "Retry Analyzer Setup" };
+            _retryAnalyzerButton.style.alignSelf = Align.FlexStart;
+            status.Add(_retryAnalyzerButton);
             root.Add(CreateToolbar());
             root.Add(content);
             root.Add(status);
             _inspector.Show(null, null, null, null, _query.View, false);
             SetInspectorMode();
             RefreshProjection();
+            UpdateAnalyzerSetup();
         }
 
         private VisualElement CreateToolbar()
@@ -199,6 +207,16 @@ namespace ArchitectureVisualizer.Editor.Windows
             if (_scans.IsRunning)
                 return;
 
+            if (!AnalyzerProvisioning.EnsureReadyForScan())
+            {
+                if (AnalyzerProvisioning.IsPending)
+                {
+                    _refresh.Queue(EditorApplication.timeSinceStartup);
+                    UpdateScanButtons();
+                }
+                return;
+            }
+
             _refresh.Clear();
             using var cancellation = _scans.Begin();
             var stopwatch = Stopwatch.StartNew();
@@ -247,8 +265,22 @@ namespace ArchitectureVisualizer.Editor.Windows
 
         private void UpdateScanButtons()
         {
-            _scanButton.SetEnabled(!_scans.IsRunning);
+            _scanButton.SetEnabled(!_scans.IsRunning && AnalyzerProvisioning.IsReady);
             _cancelScanButton.SetEnabled(_scans.IsRunning || _refresh.IsPending);
+        }
+
+        private void UpdateAnalyzerSetup()
+        {
+            if (_analyzerSetupLabel == null)
+                return;
+
+            var ready = AnalyzerProvisioning.IsReady;
+            _analyzerSetupLabel.text = AnalyzerProvisioning.Status;
+            _analyzerSetupLabel.style.display = ready ? DisplayStyle.None : DisplayStyle.Flex;
+            _statusLabel.style.display = ready || _snapshot != null ? DisplayStyle.Flex : DisplayStyle.None;
+            _retryAnalyzerButton.style.display = !ready && !AnalyzerProvisioning.IsPending
+                ? DisplayStyle.Flex : DisplayStyle.None;
+            UpdateScanButtons();
         }
 
         private void OnEnable()
@@ -256,6 +288,7 @@ namespace ArchitectureVisualizer.Editor.Windows
             _layout = GraphWindowPreferences.instance.Layout;
             _rememberPositions = GraphWindowPreferences.instance.RememberPositions;
             _query.GroupDepth = GraphWindowPreferences.instance.GroupDepth;
+            AnalyzerProvisioning.Changed += UpdateAnalyzerSetup;
             EditorApplication.projectChanged += QueueRefresh;
             CompilationPipeline.compilationFinished += CompilationFinished;
             EditorApplication.update += RefreshWhenReady;
@@ -279,12 +312,14 @@ namespace ArchitectureVisualizer.Editor.Windows
         private void RefreshWhenReady()
         {
             if (_refresh.TryTake(EditorApplication.timeSinceStartup,
-                    _scanButton == null || _scans.IsRunning || EditorApplication.isCompiling || EditorApplication.isUpdating))
+                    _scanButton == null || _scans.IsRunning || !AnalyzerProvisioning.IsReady ||
+                    EditorApplication.isCompiling || EditorApplication.isUpdating))
                 Scan();
         }
 
         private void OnDisable()
         {
+            AnalyzerProvisioning.Changed -= UpdateAnalyzerSetup;
             EditorApplication.projectChanged -= QueueRefresh;
             CompilationPipeline.compilationFinished -= CompilationFinished;
             EditorApplication.update -= RefreshWhenReady;

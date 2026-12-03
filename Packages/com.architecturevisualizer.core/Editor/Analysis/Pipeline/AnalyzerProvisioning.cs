@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using UnityEditor;
 using UnityEditor.PackageManager;
 using UnityEngine;
+using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
 namespace ArchitectureVisualizer.Analysis.Pipeline
 {
@@ -13,13 +14,18 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
     public static class AnalyzerProvisioning
     {
         private const string PackageName = "com.architecturevisualizer.core";
+        private const string PendingStatus = "Preparing the Architecture Visualizer analyzer…";
+        private const string RetryMenu = "Tools/Architecture Visualizer/Retry Analyzer Setup";
+        private const string ManualMenu = "Tools/Architecture Visualizer/Use Manually Published Analyzer";
         private static readonly CancellationTokenSource Lifetime = new();
         private static bool _queued = true;
+        private static bool _useManualOutput;
+        private static string _publishingPackage;
         private static Task<bool> _publish;
 
         public static bool IsPending => _queued || _publish != null;
         public static bool IsReady { get; private set; }
-        public static string Status { get; private set; } = "Preparing the Architecture Visualizer analyzer…";
+        public static string Status { get; private set; } = PendingStatus;
         public static event Action Changed;
 
         static AnalyzerProvisioning()
@@ -30,16 +36,54 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
             EditorApplication.quitting += Lifetime.Cancel;
         }
 
-        private static void PackagesChanged(PackageRegistrationEventArgs changes)
+        [MenuItem(RetryMenu)]
+        public static void Retry()
         {
-            if (changes.added.Concat(changes.changedTo).Any(package => package.name == PackageName))
+            if (!IsPending)
                 Queue();
         }
 
-        private static void Queue()
+        [MenuItem(ManualMenu)]
+        private static void UseManualOutput()
+        {
+            if (!IsPending)
+                Queue(useManualOutput: true);
+        }
+
+        [MenuItem(RetryMenu, true)]
+        [MenuItem(ManualMenu, true)]
+        private static bool CanStartSetup() => !IsPending;
+
+        public static bool EnsureReadyForScan()
+        {
+            if (IsPending || !IsReady)
+                return false;
+
+            if (AnalyzerPublisher.HasProvisionedOutput(RoslynWorker.ExecutablePath(ProjectRoot())))
+                return true;
+
+            Queue();
+            return false;
+        }
+
+        private static string ProjectRoot() => Path.GetDirectoryName(Application.dataPath);
+
+        private static void PackagesChanged(PackageRegistrationEventArgs changes)
+        {
+            var updated = changes.added.Concat(changes.changedTo).FirstOrDefault(package => package.name == PackageName);
+            if (updated != null && (_publish == null || _publishingPackage != PackageIdentity(updated)))
+                Queue();
+        }
+
+        private static string PackageIdentity(PackageInfo package) =>
+            $"{package.packageId}\n{package.resolvedPath}\n{package.version}";
+
+        private static void Queue(bool useManualOutput = false)
         {
             _queued = true;
-            Status = "Preparing the Architecture Visualizer analyzer…";
+            _useManualOutput = useManualOutput;
+            IsReady = false;
+            Status = PendingStatus;
             Changed?.Invoke();
         }
 
@@ -52,12 +96,13 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
 
                 var completed = _publish;
                 _publish = null;
+                _publishingPackage = null;
                 if (completed.IsFaulted)
                     Fail(completed.Exception.GetBaseException());
                 else if (completed.Status == TaskStatus.RanToCompletion)
                 {
-                    IsReady = true;
-                    Status = "Analyzer ready.";
+                    IsReady = !_queued;
+                    Status = _queued ? PendingStatus : "Analyzer ready.";
                     if (completed.Result)
                         Debug.Log("Architecture Visualizer: analyzer publish completed.");
                     Changed?.Invoke();
@@ -71,15 +116,17 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
             _queued = false;
             try
             {
-                var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(AnalyzerProvisioning).Assembly);
+                var package = PackageInfo.FindForAssembly(typeof(AnalyzerProvisioning).Assembly);
                 if (string.IsNullOrEmpty(package?.resolvedPath))
                     throw new DirectoryNotFoundException("Package Manager could not locate the installed analyzer source.");
-                var projectRoot = Path.GetDirectoryName(Application.dataPath);
+                var projectRoot = ProjectRoot();
                 var packageRoot = package.resolvedPath;
                 var version = package.version;
+                var useManualOutput = _useManualOutput;
+                _publishingPackage = PackageIdentity(package);
                 _publish = Task.Run(() => AnalyzerPublisher.EnsurePublished(projectRoot, packageRoot, version,
-                    Lifetime.Token), Lifetime.Token);
-                Status = "Preparing the Architecture Visualizer analyzer…";
+                    useManualOutput, Lifetime.Token), Lifetime.Token);
+                Status = PendingStatus;
                 Changed?.Invoke();
             }
             catch (Exception exception)
@@ -91,8 +138,10 @@ namespace ArchitectureVisualizer.Analysis.Pipeline
         private static void Fail(Exception exception)
         {
             IsReady = false;
-            Status = "Analyzer setup failed. Check the Console for details.";
-            Debug.LogWarning($"Architecture Visualizer: analyzer setup failed. {exception.Message}");
+            Status = _queued ? PendingStatus : "Analyzer setup failed. Check the Console for details.";
+            Debug.LogWarning($"Architecture Visualizer: analyzer setup failed. {exception.Message}\n" +
+                "Automatic setup requires a .NET 8 or later SDK, the .NET 8 runtime, and Roslyn package restore. " +
+                $"Use {RetryMenu} after fixing the issue, or follow the manual setup in the package README.");
             Changed?.Invoke();
         }
     }

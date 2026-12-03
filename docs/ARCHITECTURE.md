@@ -56,8 +56,14 @@ File records preserve Unity's actual assembly membership and the asmref
 that contributed the file when present. The worker adds referenced
 metadata-only targets as boundary records.
 
-Unity ignores `Tools~` during package import. The worker uses its own public
-Roslyn dependencies and is published into the project's `Library/` directory.
+Unity ignores `Tools~` during package import. After import or script reload,
+the Editor resolves the package's physical location through UPM and publishes
+the analyzer asynchronously. The package version, platform, and build inputs
+identify a reusable worker. Build intermediates and staged output live in
+`Library/ArchitectureVisualizer/`. The publisher checks the staged worker
+through the existing scan protocol before installing it and can recover the
+previous output if replacement is interrupted. Scan Assets waits for a ready
+worker while the window retains any existing snapshot.
 
 ## Presentation
 
