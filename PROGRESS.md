@@ -398,3 +398,15 @@ The authorized target is `refs/heads/main` in `/Users/janeismine/Desktop/Archite
 - `python3 "$TMPDIR/av-provision/run-editor.py" 'minimal embedded' embedded-retry -executeMethod EmbeddedProvisionProbe.Run` exited 0 on `15ade64`. UPM resolved the embedded path, which contained a space in the project directory name. The Editor produced one publish marker and the expected worker. A real script reload preserved the readiness stamp timestamps. A byte comparison matched every tracked package file to the checkpoint and found no analyzer `obj` or `bin` in the package. The runner uses Unity `6000.6.8f1` in batch mode and puts its log, UPM cache, and .NET/NuGet test caches under `$TMPDIR/av-provision`.
 
 **Next:** Slice 2, Scan Assets gating, error/retry evidence, and manual fallback.
+
+### Slice 2 checkpoint
+
+`42c56b0c9daa599bd913eb50bba93879e59c3865` gates scans on analyzer readiness, adds visible retry and manual activation, and documents setup. `3d621762a7de63b9e9d9835af72c06fab55c8e9b` uses the cancellable timeout overload available to Unity. This is the Git verification candidate.
+
+With `AV_TEST_SDKLESS="$TMPDIR/av-provision/sdkless"`, `AV_TEST_FAILING_DOTNET="$TMPDIR/av-provision/failing-dotnet"`, and `AV_TEST_ATTEMPTS="$TMPDIR/av-provision/failing-attempts.txt"`, `python3 "$TMPDIR/av-provision/run-editor.py" 'minimal embedded' provisioning-faults -executeMethod FaultProvisionProbe.Run` exited 0. The probe submitted Scan Assets to establish a two-script graph before replacing its readiness stamp with a stale test value.
+
+- An isolated `dotnet` host with no SDK exited 155 and reported `No .NET SDKs were found.`. An injected publish failure exited 73. Both preserved the prior worker directory byte-for-byte and the existing graph. Scan Assets stayed disabled and the window displayed failed setup. Six duplicate retry requests started exactly one failing publish process.
+- The retry menu with a working SDK replaced the stale stamp and re-enabled Scan Assets. A simulated interruption with only `Analyzer.previous` restored it without publishing. Manual activation verified and installed a staged worker through the existing protocol. Removing the scratch Library worker triggered a rebuild through Scan Assets.
+- A focused publisher check supplied a changed package version, then repeated it and restored the actual installed version. Results were publish, reuse, and publish. The final fingerprint matched the original installed version.
+
+**Next:** Slice 3, fresh Package Manager Git install of `3d62176`, then Scan Assets and script reload.
