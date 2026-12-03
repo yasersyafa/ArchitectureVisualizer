@@ -378,3 +378,13 @@ The post-build byte comparison matched all 167 archived implementation package f
 **Final automated verification on `6000.6.8f1` passed.** The clean project reports `AV1002` coverage notices for compiler-extension generated code. The wrapper verified position restoration across Editor processes in addition to window reopen and reload behavior.
 
 **Pending, perlu cek di Unity.** `6000.3.19f1` is unavailable. Criterion 1c is the next pinned check, followed by 2a, 2c and the later pinned gates. Manual checks remain for docking, both themes, physical multi-selection and minimap appearance, visual position restore, external IDE navigation, and the native export dialog.
+
+## Automatic analyzer provisioning
+
+The authorized target is `refs/heads/main` in `/Users/janeismine/Desktop/ArchitectureVisualizer`, starting at `0f27aa4d9c8aa2e445751107d28eac2196548591`. The index and tracked working tree were clean, `.vscode/` was untracked, and no Unity Editor process was running. Unity `6000.6.8f1` and .NET SDKs `8.0.100`, `9.0.303`, and `10.0.203` are installed. The Hand worktree is reference only. Project checks run with one Editor at a time in scratch from local committed checkpoints.
+
+1. **Publish from the imported package.** After Editor import and script reload, resolve the package via UPM and launch `dotnet publish` asynchronously. Keep build intermediates, staging, and the existing worker output under the consuming project's `Library/ArchitectureVisualizer/`. Use a stamp derived from the package version and analyzer build inputs. Verify embedded import produces the existing worker and a matching repeat check skips the build. Checkpoint the implementation and evidence.
+2. **Handle failure and connect Scan Assets.** Preserve the last published worker when a replacement fails. Keep stale output out of automatic scans, make setup and retry visible, and keep existing graph results available. Verify missing `dotnet`, publish failure, explicit retry, stale output recovery, and missing Library output. Document manual publish and activation. Checkpoint each verified change.
+3. **Verify a fresh Git install.** Create a scratch Unity `6000.6.8f1` project and install the exact local candidate via Package Manager from a scratch Git repository with the same package subpath. Check asynchronous publishing without a terminal publish, Scan Assets, and a script reload without a second publish. Confirm package sources stayed clean. Record the candidate SHA, commands, results, and any pending checks as **perlu cek di Unity**.
+
+**Next:** Slice 1, publish from the imported package.
