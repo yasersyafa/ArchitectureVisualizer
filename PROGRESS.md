@@ -388,3 +388,13 @@ The authorized target is `refs/heads/main` in `/Users/janeismine/Desktop/Archite
 3. **Verify a fresh Git install.** Create a scratch Unity `6000.6.8f1` project and install the exact local candidate via Package Manager from a scratch Git repository with the same package subpath. Check asynchronous publishing without a terminal publish, Scan Assets, and a script reload without a second publish. Confirm package sources stayed clean. Record the candidate SHA, commands, results, and any pending checks as **perlu cek di Unity**.
 
 **Next:** Slice 1, publish from the imported package.
+
+### Slice 1 checkpoint
+
+`cf4aa0049eadc7b0018442fcde01f30d561e4beb` implements the Editor scheduler and staged publisher. `15ade64582ac15205b6934610c6b4b78edb663cd` qualifies the Package Manager API after Unity exposed two `PackageInfo` types.
+
+- The full-project scratch import `EmbeddedProvisionProbe.Run` on `cf4aa00` was stopped during the first compilation when the APFS container had about 113 MiB free. Only generated files in that scratch project were removed. The minimal consumer was assembled with the committed embedded package and pinned `ProjectVersion.txt`. Unity generated its own package manifest.
+- `python3 "$TMPDIR/av-provision/run-editor.py" 'minimal embedded' minimal-embedded -executeMethod EmbeddedProvisionProbe.Run` exited 1. Unity reported CS0104 in both the implementation and scratch probe. Both references were qualified and the implementation fix was committed before rerunning.
+- `python3 "$TMPDIR/av-provision/run-editor.py" 'minimal embedded' embedded-retry -executeMethod EmbeddedProvisionProbe.Run` exited 0 on `15ade64`. UPM resolved the embedded path, which contained a space in the project directory name. The Editor produced one publish marker and the expected worker. A real script reload preserved the readiness stamp timestamps. A byte comparison matched every tracked package file to the checkpoint and found no analyzer `obj` or `bin` in the package. The runner uses Unity `6000.6.8f1` in batch mode and puts its log, UPM cache, and .NET/NuGet test caches under `$TMPDIR/av-provision`.
+
+**Next:** Slice 2, Scan Assets gating, error/retry evidence, and manual fallback.
