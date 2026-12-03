@@ -1,0 +1,10 @@
+{
+  "name": "AvFixture.Client",
+  "includePlatforms": [
+    "Editor"
+  ],
+  "references": [
+    "GUID:2911e7e1a66f483994f569cc001fb37a",
+    "GUID:2911e7e1a66f483994f569cc001fb37b"
+  ]
+}

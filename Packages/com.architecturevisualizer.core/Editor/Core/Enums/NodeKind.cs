@@ -1,5 +1,3 @@
-using UnityEngine;
-
 namespace ArchitectureVisualizer.Core.Enums
 {
     /// <summary>

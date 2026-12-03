@@ -1,67 +1,172 @@
 .av-root {
     flex-grow: 1;
-    flex-direction: column;
 }
 
-.av-header {
+.av-toolbar {
+    flex-direction: row;
+    align-items: center;
     flex-shrink: 0;
-    padding-top: 16px;
-    padding-bottom: 16px;
-    padding-left: 20px;
-    padding-right: 20px;
-
+    padding: 6px;
     border-bottom-width: 1px;
     border-bottom-color: rgba(128, 128, 128, 0.3);
 }
 
-.av-title {
-    font-size: 20px;
-    -unity-font-style: bold;
+.av-toolbar > #av-view {
+    min-width: 94px;
+    margin-left: 4px;
+    margin-right: 4px;
 }
 
-.av-subtitle {
-    font-size: 11px;
-    margin-top: 4px;
-    opacity: 0.7;
+.av-search {
+    flex-grow: 1;
+    min-width: 90px;
+}
+
+.av-search > .unity-base-field__label {
+    min-width: 48px;
 }
 
 .av-content {
     flex-grow: 1;
-    flex-direction: column;
+    flex-direction: row;
+    min-height: 0;
+}
 
+.av-graph-panel {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.av-graph {
+    flex-grow: 1;
+    overflow: hidden;
+    background-color: rgba(105, 112, 123, 0.13);
+}
+
+.av-marquee {
+    position: absolute;
+    border-width: 1px;
+    border-color: rgb(88, 156, 232);
+    background-color: rgba(88, 156, 232, 0.18);
+}
+
+.av-position-controls {
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    flex-direction: row;
+    padding: 2px;
     align-items: center;
-    justify-content: center;
-
-    padding-top: 20px;
-    padding-bottom: 20px;
-    padding-left: 20px;
-    padding-right: 20px;
+    border-radius: 3px;
+    background-color: rgba(128, 128, 128, 0.2);
 }
 
-.av-heading {
-    font-size: 22px;
-    -unity-font-style: bold;
-    margin-bottom: 8px;
+.av-position-controls > Toggle > .unity-base-field__label {
+    min-width: 0;
 }
 
-.av-description {
-    font-size: 12px;
-    opacity: 0.7;
-    white-space: normal;
-    -unity-text-align: middle-center;
-    margin-bottom: 16px;
+.av-minimap {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    width: 138px;
+    height: 92px;
+    overflow: hidden;
+    border-width: 1px;
+    border-color: rgba(128, 128, 128, 0.65);
+    border-radius: 3px;
+    background-color: rgba(52, 57, 65, 0.88);
 }
 
-.av-button {
-    min-width: 150px;
-    height: 30px;
-    margin-bottom: 12px;
+.av-legend {
+    position: absolute;
+    left: 8px;
+    bottom: 6px;
+    font-size: 10px;
 }
 
-.av-result {
+.av-query-panel {
+    width: 215px;
+    flex-shrink: 0;
+    border-right-width: 1px;
+    border-right-color: rgba(128, 128, 128, 0.3);
+}
+
+.av-query-controls {
+    max-height: 68%;
+}
+
+.av-query-panel .unity-base-field__label {
+    min-width: 83px;
     font-size: 11px;
+}
+
+.av-hierarchy {
+    flex-grow: 1;
+    min-height: 44px;
+}
+
+.av-hierarchy-heading {
+    padding: 4px 7px;
+    -unity-font-style: bold;
+}
+
+.av-hint {
+    position: absolute;
+    left: 18px;
+    top: 16px;
+}
+
+.av-node {
+    position: absolute;
+    border-width: 1px;
+    border-color: rgba(124, 133, 146, 0.85);
+    border-radius: 5px;
+    background-color: rgba(121, 128, 139, 0.32);
+    padding-left: 9px;
+    padding-right: 9px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
+    -unity-font-style: bold;
+}
+
+.av-node-selected {
+    border-width: 2px;
+    border-color: rgb(218, 141, 38);
+}
+
+.av-node-boundary {
+    background-color: rgba(121, 128, 139, 0.15);
+}
+
+.av-inspector {
+    width: 280px;
+    flex-shrink: 0;
+    border-left-width: 1px;
+    border-left-color: rgba(128, 128, 128, 0.3);
+}
+
+.av-inspector .unity-scroll-view__content-container {
+    padding: 10px;
+}
+
+.av-inspector-title {
+    -unity-font-style: bold;
+    font-size: 14px;
     white-space: normal;
-    -unity-text-align: middle-center;
+    margin-bottom: 6px;
+}
+
+.av-detail {
+    white-space: normal;
+    margin-top: 4px;
+}
+
+.av-source {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
 }
 
 .av-success {
@@ -74,17 +179,12 @@
 
 .av-status-bar {
     flex-shrink: 0;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-
-    height: 26px;
-
-    padding-left: 12px;
-    padding-right: 12px;
-
+    padding: 5px 10px;
     border-top-width: 1px;
     border-top-color: rgba(128, 128, 128, 0.3);
+}
 
+.av-status-bar > Label {
     font-size: 11px;
+    white-space: normal;
 }
